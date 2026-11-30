@@ -265,7 +265,7 @@ type RunStatus = Readonly<Omit<RunOutcome, "args" | "stdout" | "stderr">> & {
 
 type ListingStatus = Readonly<Omit<ModelsOutcome, "args" | "models" | "stderr">> & {
   readonly args: readonly string[];
-  readonly models: readonly Readonly<AvailableModel>[];
+  readonly models: readonly Readonly<ListedModel>[];
 };
 
 type RunStreams = Readonly<Partial<Pick<RunOutcome, "stdout" | "stderr">>>;
@@ -563,13 +563,18 @@ export interface ModelsOptions {
   signal?: AbortSignal;
 }
 
+/** A listed model with the `model` value {@link runHarness} takes for it. */
+export interface ListedModel extends AvailableModel {
+  selector: string;
+}
+
 /** One completed native model-listing query. */
 export interface ModelsOutcome {
   id: HarnessId;
   command: string;
   args: string[];
   search?: string;
-  models: AvailableModel[];
+  models: ListedModel[];
   exitCode: number | null;
   timedOut: boolean;
   aborted: boolean;
@@ -612,13 +617,17 @@ export async function listHarnessModels(
     return { content: text(details), details, isError: true };
   }
 
-  return completedListing(harness.id, result, result.models, options.search);
+  const models = result.models.map((model) => ({
+    ...model,
+    selector: harness.modelSelector(model),
+  }));
+  return completedListing(harness.id, result, models, options.search);
 }
 
 function completedListing(
   id: HarnessId,
   result: InvokeResult,
-  models: readonly Readonly<AvailableModel>[],
+  models: readonly Readonly<ListedModel>[],
   search: string | undefined,
 ): ToolResult<ModelsOutcome> {
   const contentOutcome: Omit<ModelsOutcome, "stderr"> = {

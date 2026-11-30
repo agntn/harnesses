@@ -94,7 +94,7 @@ export function harnessToolSchemas() {
       ),
       model: Type.Optional(
         Type.String({
-          description: "Harness-native model id or selector",
+          description: "A selector from harnesses_models, or a harness-native model name",
           minLength: 1,
           maxLength: 512,
         }),

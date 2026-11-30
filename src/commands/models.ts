@@ -47,7 +47,7 @@ export default defineTool({
   ),
   cli: { positional: ["id", "search"], plain: ["id"] },
   async execute({ id, search, cwd, timeout }, { host, signal }) {
-    const { harness, refusal: unknown } = await resolveHarness(id);
+    const { refusal: unknown } = await resolveHarness(id);
     if (unknown) return unknown;
     const { listHarnessModels } = await import("../tool-operations.ts");
     const result = await listHarnessModels(id, { search, cwd, timeoutSeconds: timeout, signal });
@@ -60,7 +60,7 @@ export default defineTool({
     print(header(`${details.id} models`));
     print();
     for (const model of details.models) {
-      const selector = s.hi(sanitize(harness.modelSelector(model)));
+      const selector = s.hi(sanitize(model.selector));
       print(entry(`${selector}  ${s.dim(sanitize(modelDescription(model)))}`));
     }
     if (details.models.length === 0) print(entry(s.dim("No models found")));

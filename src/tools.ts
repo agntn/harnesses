@@ -55,7 +55,7 @@ export const harnessesTools = [
     name: "harnesses_models",
     title: "Harnesses Models",
     description:
-      "List the models currently available to one AI coding harness through its native CLI, normalized across providers. An optional search filter is passed to harnesses that support it. The command may load project configuration and extensions.",
+      "List the models currently available to one AI coding harness through its native CLI, normalized across providers. Each model's selector is the value harnesses_run takes as model, so copy that rather than the id. An optional search filter is passed to harnesses that support it. The command may load project configuration and extensions.",
     snippet: "Use harnesses_models to inspect models available to an installed coding harness.",
     effect: "exec",
     openWorld: true,
