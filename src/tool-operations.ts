@@ -183,9 +183,29 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The head a capped stream keeps; the rest is its tail, where answers live. */
+const RUN_OUTPUT_HEAD_CHARS = RUN_MAX_OUTPUT_CHARS / 4;
+
+/**
+ * Steps a cut off the low half of a surrogate pair.
+ *
+ * @param output - The stream being cut.
+ * @param index - Where the cut would land.
+ * @returns {number} A cut that splits no character.
+ */
+function codePointBoundary(output: string, index: number): number {
+  const code = output.codePointAt(index) ?? 0;
+  return code >= 0xdc00 && code <= 0xdfff ? index - 1 : index;
+}
+
 function truncate(output: string): string {
   if (output.length <= RUN_MAX_OUTPUT_CHARS) return output;
-  return `${output.slice(0, RUN_MAX_OUTPUT_CHARS)}\n[truncated ${output.length - RUN_MAX_OUTPUT_CHARS} of ${output.length} characters]`;
+  const headEnd = codePointBoundary(output, RUN_OUTPUT_HEAD_CHARS);
+  const tailStart = codePointBoundary(
+    output,
+    output.length - (RUN_MAX_OUTPUT_CHARS - RUN_OUTPUT_HEAD_CHARS),
+  );
+  return `${output.slice(0, headEnd)}\n[truncated ${tailStart - headEnd} of ${output.length} characters]\n${output.slice(tailStart)}`;
 }
 
 type RunInvocationOptions = Readonly<{
