@@ -7,6 +7,7 @@ import { delimiter, join } from "node:path";
 import { getHarness, registerHarness } from "../src/index.ts";
 import { Harness } from "../src/harness.ts";
 import Claude, { foldClaudeStream } from "../src/harnesses/claude.ts";
+import Codex, { codexStreamDiagnostics, foldCodexStream } from "../src/harnesses/codex.ts";
 import Cursor from "../src/harnesses/cursor.ts";
 import { findExecutables } from "../src/executables.ts";
 import {
@@ -837,6 +838,97 @@ describe("Claude stream folding", () => {
       "--include-partial-messages",
     ]);
     expect(claude.buildInvocation("x")?.args).not.toContain("stream-json");
+  });
+});
+
+/** `codex exec --json` lines from 0.172.0, trimmed to what the fold reads. */
+const CODEX_STREAM_START = [
+  { type: "thread.started", thread_id: "01a22e0d-b8f1-7ed0-ab78-0c9429a1e517" },
+  { type: "turn.started" },
+  { type: "item.completed", item: { id: "item_0", type: "agent_message", text: "Reading it." } },
+  {
+    type: "item.started",
+    item: { id: "item_1", type: "command_execution", status: "in_progress" },
+  },
+  { type: "item.completed", item: { id: "item_1", type: "command_execution", exit_code: 0 } },
+]
+  .map((event) => `${JSON.stringify(event)}\n`)
+  .join("");
+
+const CODEX_ANSWER = `${JSON.stringify({ type: "item.completed", item: { id: "item_2", type: "agent_message", text: "alpha" } })}\n`;
+
+describe("Codex stream folding", () => {
+  it("returns the last message, as plain exec prints it", () => {
+    const stdout = `${CODEX_STREAM_START}${CODEX_ANSWER}${JSON.stringify({ type: "turn.completed" })}\n`;
+
+    expect(foldCodexStream(stdout, true)).toBe("alpha\n");
+  });
+
+  it("returns every message finished before a stop and drops the event it cut", () => {
+    const stdout = `${CODEX_STREAM_START}${CODEX_ANSWER}{"type":"item.started","item":{"id":"item_3","ty`;
+
+    expect(foldCodexStream(stdout, false)).toBe("Reading it.\n\nalpha\n");
+  });
+
+  it("returns nothing for a run stopped before any message", () => {
+    expect(foldCodexStream(`${JSON.stringify({ type: "turn.started" })}\n`, false)).toBe("");
+  });
+
+  it("passes through lines that are not events", () => {
+    expect(foldCodexStream(`Error: something broke\n${CODEX_ANSWER}`, true)).toBe(
+      "Error: something broke\nalpha\n",
+    );
+  });
+
+  it("keeps the session id, warnings and errors plain exec puts on stderr", () => {
+    const failure =
+      "The 'nonexistent-xyz' model is not supported when using Codex with a ChatGPT account.";
+    const stdout = [
+      { type: "thread.started", thread_id: "01a22e0e-1b0e-7263-b2a8-a761d247ab31" },
+      {
+        type: "item.completed",
+        item: { id: "item_0", type: "error", message: "Model metadata not found." },
+      },
+      { type: "turn.started" },
+      { type: "error", message: failure },
+      { type: "turn.failed", error: { message: failure } },
+    ]
+      .map((event) => `${JSON.stringify(event)}\n`)
+      .join("");
+
+    expect(foldCodexStream(stdout, true)).toBe("");
+    expect(codexStreamDiagnostics(stdout)).toBe(
+      "session id: 01a22e0e-1b0e-7263-b2a8-a761d247ab31\n" +
+        "warning: Model metadata not found.\n" +
+        `ERROR: ${failure}\n`,
+    );
+  });
+
+  it("streams plain runs only", () => {
+    const codex = new Codex();
+    expect(codex.invocation?.streamArgs).toEqual(["--json"]);
+    expect(codex.buildInvocation("x", { tools: true })?.args).not.toContain("--json");
+  });
+});
+
+describe("streamed Codex invocation", () => {
+  const script = `process.stdout.write(${JSON.stringify(CODEX_STREAM_START)}); setTimeout(() => {}, 60000);`;
+
+  class StreamingCodex extends Codex {
+    override readonly binaries = [process.execPath];
+    override readonly invocation: Harness["invocation"] = {
+      args: ["-e", script],
+      streamArgs: ["json"],
+      level: "inferred",
+    };
+  }
+
+  it("keeps the messages and the session id written before a timeout", async () => {
+    const result = await new StreamingCodex().invoke("x", { tools: true, timeoutMs: 400 });
+
+    expect(result).toMatchObject({ timedOut: true, exitCode: null, stdout: "Reading it.\n" });
+    expect(result.stderr).toBe("session id: 01a22e0d-b8f1-7ed0-ab78-0c9429a1e517\n");
+    expect(result.args).toContain("json");
   });
 });
 

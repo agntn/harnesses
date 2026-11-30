@@ -870,6 +870,7 @@ export abstract class Harness {
       ? executeCommand(built.command, [...built.args, ...streamArgs], command).then((result) => ({
           ...result,
           stdout: this.foldStreamOutput(result.stdout, !result.timedOut && !result.aborted),
+          stderr: result.stderr + this.streamDiagnostics(result.stdout),
         }))
       : executeCommand(built.command, built.args, command);
     return run.then((result) => ({
@@ -903,6 +904,16 @@ export abstract class Harness {
    */
   protected foldStreamOutput(_stdout: string, _complete: boolean): string {
     throw new Error(`Harness ${this.id} does not implement stream output folding`);
+  }
+
+  /**
+   * What the plain run would have put on stderr, read from a `streamArgs` run's events.
+   *
+   * @param _stdout - Event output as captured, possibly cut short.
+   * @returns {string} The extra stderr text; none by default.
+   */
+  protected streamDiagnostics(_stdout: string): string {
+    return "";
   }
 
   /**
