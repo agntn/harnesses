@@ -174,6 +174,16 @@ export default class Grok extends Harness {
     projectMarkers: [".grok"],
   };
 
+  /**
+   * `grok --model` calls `xai/<id>` an unknown model id, so the bare id is the selector.
+   *
+   * @param model - A model returned by {@link listModels}.
+   * @returns {string} The model id.
+   */
+  override modelSelector(model: Readonly<AvailableModel>): string {
+    return model.id;
+  }
+
   protected override parseModelListingOutput(stdout: string): AvailableModel[] {
     return parseGrokModels(stdout);
   }

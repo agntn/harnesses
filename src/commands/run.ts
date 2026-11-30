@@ -39,7 +39,10 @@ export default defineTool({
         Type.String({ description: "Working directory for the run", minLength: 1 }),
       ),
       model: Type.Optional(
-        Type.String({ description: "Harness-native model id or selector", minLength: 1 }),
+        Type.String({
+          description: "A selector from harnesses models, or a harness-native model name",
+          minLength: 1,
+        }),
       ),
       effort: Type.Optional(
         Type.String({

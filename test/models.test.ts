@@ -3,7 +3,7 @@ import { getAllHarnesses, getHarness, registerHarness } from "../src/index.ts";
 import Antigravity, { parseAntigravityModels } from "../src/harnesses/antigravity.ts";
 import Codex, { parseCodexModels } from "../src/harnesses/codex.ts";
 import Grok, { parseGrokModels } from "../src/harnesses/grok.ts";
-import { parseKiloModels } from "../src/harnesses/kilo.ts";
+import Kilo, { parseKiloModels } from "../src/harnesses/kilo.ts";
 import Omp, { parseOmpModels } from "../src/harnesses/omp.ts";
 import Pi, { parsePiModelTable } from "../src/harnesses/pi.ts";
 import PrimeAgent from "../src/harnesses/prime-agent.ts";
@@ -88,6 +88,14 @@ class FakeGrok extends Grok {
   override readonly binaries = ["node"];
   override readonly modelListing: Grok["modelListing"] = {
     args: ["-e", `process.stdout.write(${JSON.stringify(GROK_MODELS_OUTPUT)})`],
+    level: "inferred",
+  };
+}
+
+class FakeKilo extends Kilo {
+  override readonly binaries = ["node"];
+  override readonly modelListing: Kilo["modelListing"] = {
+    args: ["-e", `process.stdout.write(${JSON.stringify(KILO_MODELS_OUTPUT)})`],
     level: "inferred",
   };
 }
@@ -279,8 +287,8 @@ describe("model listing", () => {
       id: "grok",
       search: "4.7",
       models: [
-        { provider: "xai", id: "grok-4.7", default: true },
-        { provider: "xai", id: "grok-4.7-build-fast" },
+        { provider: "xai", id: "grok-4.7", default: true, selector: "grok-4.7" },
+        { provider: "xai", id: "grok-4.7-build-fast", selector: "grok-4.7-build-fast" },
       ],
     });
   });
@@ -304,6 +312,25 @@ describe("model listing", () => {
       KILO_MODELS_OUTPUT.trim().split("\n"),
     );
     expect(parseKiloModels("")).toEqual([]);
+  });
+
+  it("hands each listed model the selector harnesses_run takes as model", async () => {
+    registerHarness(FakeKilo);
+    const kilo = await listHarnessModels("kilo").finally(() => registerHarness(Kilo));
+    const codex = await listHarnessModels("codex", { search: "gpt-5.5" });
+
+    expect("models" in kilo.details ? kilo.details.models : []).toEqual([
+      {
+        provider: "kilo",
+        id: "~anthropic/claude-opus-latest",
+        selector: "kilo/~anthropic/claude-opus-latest",
+      },
+      { provider: "kilo", id: "kilo-auto/free", selector: "kilo/kilo-auto/free" },
+    ]);
+    expect(kilo.content[0]?.text).toContain('"selector":"kilo/kilo-auto/free"');
+    expect("models" in codex.details ? codex.details.models : []).toEqual([
+      expect.objectContaining({ id: "gpt-5.5", selector: "gpt-5.5" }),
+    ]);
   });
 
   it("rejects Kilo output it does not recognize", () => {
