@@ -1965,6 +1965,51 @@ describe("runHarness tool operation", () => {
     expect(outcome.stdout).toContain("[truncated");
     expect(result.content[0]?.text).toContain("failure-trace");
   });
+
+  it("keeps the end of long output, where the answer is", async () => {
+    onTestFinished(() => {
+      registerHarness(Cursor);
+    });
+    registerHarness(
+      class extends FakeCursor {
+        override readonly invocation: Harness["invocation"] = {
+          args: [
+            "-e",
+            "for (let i = 0; i < 400; i++) console.log('progress line ' + i + ' ' + 'x'.repeat(20)); console.log('FINAL ANSWER: 42')",
+          ],
+          level: "inferred",
+        };
+      },
+    );
+
+    const result = await runHarness("cursor", "x", { tools: true });
+
+    const { stdout } = result.details as { stdout: string };
+    expect(stdout.startsWith("progress line 0 ")).toBe(true);
+    expect(stdout.endsWith("FINAL ANSWER: 42\n")).toBe(true);
+    expect(stdout).toContain("[truncated 7507 of 15507 characters]");
+    expect(stdout.length).toBeLessThan(RUN_MAX_OUTPUT_CHARS + 100);
+  });
+
+  it("cuts long output between characters, not inside a surrogate pair", async () => {
+    onTestFinished(() => {
+      registerHarness(Cursor);
+    });
+    registerHarness(
+      class extends FakeCursor {
+        override readonly invocation: Harness["invocation"] = {
+          args: ["-e", "console.log('a' + '\\u{1F600}'.repeat(10000))"],
+          level: "inferred",
+        };
+      },
+    );
+
+    const result = await runHarness("cursor", "x", { tools: true });
+
+    const { stdout } = result.details as { stdout: string };
+    expect(stdout).toContain("[truncated");
+    expect(stdout).not.toMatch(/[\uD800-\uDFFF]/u);
+  });
 });
 
 describe.skipIf(process.platform === "win32")("binary location", () => {
