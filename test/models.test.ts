@@ -287,8 +287,8 @@ describe("model listing", () => {
       id: "grok",
       search: "4.7",
       models: [
-        { provider: "xai", id: "grok-4.7", default: true },
-        { provider: "xai", id: "grok-4.7-build-fast" },
+        { provider: "xai", id: "grok-4.7", default: true, selector: "grok-4.7" },
+        { provider: "xai", id: "grok-4.7-build-fast", selector: "grok-4.7-build-fast" },
       ],
     });
   });
