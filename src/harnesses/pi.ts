@@ -231,7 +231,7 @@ export default class Pi extends Harness {
     const command = this.invocation?.binary ?? this.binaries[0] ?? "pi";
     const started = performance.now();
     const probe = await probeRun(command, options);
-    if (typeof probe === "string") throw new Error(probe);
+    if (typeof probe === "string") throw new TypeError(probe);
     if (probe !== null) return probe;
     return super.invoke(prompt, { ...options, timeoutMs: remaining(options.timeoutMs, started) });
   }
@@ -244,7 +244,7 @@ export default class Pi extends Harness {
     const command = this.binaries[0] ?? "pi";
     const started = performance.now();
     const probe = await probeRun(command, options);
-    if (typeof probe === "string") throw new Error(probe);
+    if (typeof probe === "string") throw new TypeError(probe);
     if (probe !== null) return { ...probe, models: [] };
     return super.listModels({ ...options, timeoutMs: remaining(options.timeoutMs, started) });
   }

@@ -60,7 +60,7 @@ async function expectFailure(
   args: readonly unknown[],
   message: string,
 ): Promise<void> {
-  if (typeof definition.execute !== "function") throw new Error("Missing execute");
+  if (typeof definition.execute !== "function") throw new TypeError("Missing execute");
   const settled: unknown = await Reflect.apply(definition.execute, definition, ["call", ...args]);
   if (!isRecord(settled) || !Array.isArray(settled.content)) throw new Error("Missing content");
   expect(settled.isError).toBe(true);
@@ -81,7 +81,7 @@ function render(component: unknown): string {
 }
 
 function renderCall(definition: Readonly<Record<string, unknown>>, omp: boolean): string {
-  if (typeof definition.renderCall !== "function") throw new Error("Missing renderCall");
+  if (typeof definition.renderCall !== "function") throw new TypeError("Missing renderCall");
   const args = { id: "pi", prompt: `inspect\u001B]8;;https://example.com\u0007${"x".repeat(500)}` };
   const rendererArgs = omp
     ? [args, { isPartial: true, spinnerFrame: 0 }, plainTheme]
@@ -90,7 +90,7 @@ function renderCall(definition: Readonly<Record<string, unknown>>, omp: boolean)
 }
 
 function renderResult(definition: Readonly<Record<string, unknown>>, omp: boolean): string {
-  if (typeof definition.renderResult !== "function") throw new Error("Missing renderResult");
+  if (typeof definition.renderResult !== "function") throw new TypeError("Missing renderResult");
   const result = { details: { id: "pi", name: "Pi\u001B[31m Agent" } };
   const rendererArgs = omp
     ? [result, { isPartial: false }, plainTheme]
@@ -242,7 +242,7 @@ describe("Pi and OMP extension renderers", () => {
     const stray = { id: "claude", prompt: "inspect", tools: true, read_only: true };
     for (const definitions of [piTools, ompTools]) {
       const run = tool(definitions, "harnesses_run");
-      if (typeof run.execute !== "function") throw new Error("Missing execute");
+      if (typeof run.execute !== "function") throw new TypeError("Missing execute");
       await expect(Reflect.apply(run.execute, run, ["call", stray])).rejects.toThrow(
         'unknown property "read_only"',
       );

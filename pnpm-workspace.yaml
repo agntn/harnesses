@@ -41,8 +41,8 @@ minimumReleaseAgeExclude:
   - "wrangler@4.134.0"
   - miniflare@5.20260917.0-alpha
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.0.0
-  vite-plus: 1.0.0
+  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
+  vite-plus: 1.8.0
 
 # One version per name for the library and docs/, so a bump moves both in one line.
 catalogs:
@@ -52,8 +52,8 @@ catalogs:
     better-sqlite3: 12.11.1
     docus: 5.15.1
     jsonc-parser: 3.3.1
-    nuxt: 4.6.4
-    smol-toml: 1.8.0
+    nuxt: 4.7.0
+    smol-toml: 1.9.1
     ufo: 1.6.4
     yaml: 2.9.1
   dev:
@@ -64,8 +64,8 @@ catalogs:
     "@iconify-json/simple-icons": 1.2.104
     "@iconify-json/vscode-icons": 1.2.101
     "@modelcontextprotocol/client": 2.4.0
-    "@nuxt/content": 3.16.2
-    "@nuxt/ui": 4.12.2
+    "@nuxt/content": 3.17.0
+    "@nuxt/ui": 4.13.1
     "@oh-my-pi/pi-coding-agent": 18.20.0
     "@types/node": 26.6.11
     "@typescript/native-preview": 7.0.0-dev.20260707.2
@@ -74,7 +74,7 @@ catalogs:
     obuild: 0.4.45
     shiki: 4.6.0
     typescript: 6.0.3
-    wrangler: 4.134.0
+    wrangler: 4.169.0
 
 cleanupUnusedCatalogs: true
 overrides:
