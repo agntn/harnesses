@@ -131,11 +131,9 @@ export default class PrimeAgent extends Harness {
   readonly invocation: Harness["invocation"] = {
     args: ["-p", "{prompt}"],
     jsonArgs: ["-p", "--mode", "json", "{prompt}"],
-    noToolsArgs: ["-p", "--no-tools", "{prompt}"],
-    noToolsJsonArgs: ["-p", "--no-tools", "--mode", "json", "{prompt}"],
     modelArgs: ["--model", "{model}"],
     level: "official",
-    note: "Add --mode json for structured event output. No read-only mode: the only built-in tool is a Python REPL and the worker and kernel processes are not a security sandbox.",
+    note: "Add --mode json for structured event output. No advisor mode: 0.10.1 removed --no-tools and nothing else turns the tools off. No read-only mode: the only built-in tool is a Python REPL and the worker and kernel processes are not a security sandbox.",
   };
   override readonly modelListing: Harness["modelListing"] = {
     args: ["model", "list"],

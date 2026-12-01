@@ -359,17 +359,14 @@ describe("normalized invocation", () => {
     });
   });
 
-  it("runs Prime Agent advisor and agent modes without a read-only recipe", () => {
+  it("runs Prime Agent only as a full agent, since 0.10.1 dropped --no-tools", () => {
     const primeAgent = getHarness("prime-agent");
 
-    expect(primeAgent.buildInvocation("review this")).toEqual({
-      command: "prime-agent",
-      args: ["-p", "--no-tools", "review this"],
-    });
-    expect(primeAgent.buildInvocation("review this", { structured: true })).toEqual({
-      command: "prime-agent",
-      args: ["-p", "--no-tools", "--mode", "json", "review this"],
-    });
+    expect(primeAgent.buildInvocation("review this")).toBeNull();
+    expect(primeAgent.buildInvocation("review this", { structured: true })).toBeNull();
+    expect(primeAgent.invocationError({})).toBe(
+      "Harness prime-agent has no advisor without tools invocation; retry with tools: true to start its full agent",
+    );
     expect(primeAgent.buildInvocation("review this", { tools: true })).toEqual({
       command: "prime-agent",
       args: ["-p", "review this"],
@@ -621,7 +618,7 @@ describe("normalized invocation", () => {
     expect(getHarness("codex").invocationError(conflict)).toMatch(
       /; retry with tools: true to keep its read-only tools$/,
     );
-    expect(getHarness("prime-agent").invocationError(conflict)).toMatch(
+    expect(new FakeCursor().invocationError(conflict)).toMatch(
       /; retry with readOnly: false to use its advisor without tools$/,
     );
     expect(getHarness("cursor").invocationError(conflict)).toBe(
