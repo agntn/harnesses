@@ -72,6 +72,18 @@ async function fakeCursorRow(): Promise<HarnessListing["harnesses"][number] | un
   }
 }
 
+/* A PATH directory with only the named commands, so installed harnesses stay out. */
+async function systemCommands(root: string, ...names: readonly string[]): Promise<string> {
+  const dir = join(root, "system");
+  await mkdir(dir);
+  for (const name of names) {
+    const script = 'command -v "$1"';
+    const found = execFileSync("sh", ["-c", script, "sh", name], { encoding: "utf8" }).trim();
+    await symlink(found, join(dir, name));
+  }
+  return dir;
+}
+
 describe("normalized invocation", () => {
   it("preserves replacement tokens in prompts across invocation modes", () => {
     const prompt = "Explain $$, $&, $`, $', $1 and {prompt}";
@@ -1381,9 +1393,7 @@ describe("runHarness tool operation", () => {
         const script = `#!/bin/sh\n: > '${started(id)}'\n${wait}\n${answer}\n`;
         await writeFile(join(root, id), script, { mode: 0o755 });
       }
-      const which = execFileSync("sh", ["-c", "command -v which"], { encoding: "utf8" }).trim();
-      await symlink(which, join(root, "which"));
-      vi.stubEnv("PATH", root);
+      vi.stubEnv("PATH", [root, await systemCommands(root, "which")].join(delimiter));
 
       const { harnesses } = (await detectHarnesses()).details;
       const installed = harnesses.filter((row) => row.installed);
@@ -1401,6 +1411,7 @@ describe("runHarness tool operation", () => {
       const root = await mkdtemp(join(tmpdir(), "harnesses-pi-impostor-"));
       onTestFinished(() => rm(root, { recursive: true, force: true }));
       onTestFinished(() => vi.unstubAllEnvs());
+      vi.stubEnv("PATH", await systemCommands(root, "which"));
       const putOnPath = async (name: string, version: string) => {
         const dir = join(root, name);
         await mkdir(dir);
@@ -1439,7 +1450,7 @@ describe("runHarness tool operation", () => {
       const child = `(sleep 1; touch '${leaked}') & sleep 3`;
       const probe = `[ "$1" = --version ] && touch '${marker}' && ${child}`;
       await writeFile(join(dir, "pi"), `#!/bin/sh\n${probe}\nsleep 2\n`, { mode: 0o755 });
-      const env = { PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` };
+      const env = { PATH: [dir, await systemCommands(dir, "sleep", "touch")].join(delimiter) };
       const pi = getHarness("pi");
 
       await expect(pi.invoke("hi", { env, signal: AbortSignal.abort() })).resolves.toMatchObject({
@@ -1464,7 +1475,7 @@ describe("runHarness tool operation", () => {
       onTestFinished(() => rm(dir, { recursive: true, force: true }));
       const probe = `[ "$1" = --version ] && sleep 3 && echo 1.5.2 && exit`;
       await writeFile(join(dir, "pi"), `#!/bin/sh\n${probe}\necho ran\n`, { mode: 0o755 });
-      const env = { PATH: `${dir}${delimiter}${process.env.PATH ?? ""}` };
+      const env = { PATH: [dir, await systemCommands(dir, "sleep")].join(delimiter) };
       const pi = getHarness("pi");
       const timedOutProbe = { timedOut: true, args: ["--version"] };
 
@@ -1485,7 +1496,7 @@ describe("runHarness tool operation", () => {
       await mkdir(dir);
       const script = `#!/bin/sh\n[ "$1" = --version ] && echo '${version}' && exit\necho "ran $*"\n`;
       await writeFile(join(dir, "pi"), script, { mode: 0o755 });
-      return `${dir}${delimiter}${process.env.PATH ?? ""}`;
+      return dir;
     };
     const agent = await dirWith("agent", "1.5.2");
     const cln = await dirWith("cln", "pi (CLN 1.3.7)");
