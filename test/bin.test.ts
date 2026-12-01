@@ -323,7 +323,8 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("harnesses mcp from the
     },`,
       ),
     );
-    const client = await connect(checkout);
+    /* An empty PATH keeps the scan off every harness installed here. */
+    const client = await connect(checkout, { env: { PATH: "" } });
     const messages: unknown[] = [];
     try {
       const answer = await client.callTool(
