@@ -59,7 +59,7 @@ npx @agntn/harnesses detect
     ● omp             OMP (oh-my-pi)          v19.1.1   agent                       /home/oritwoen/.local/share/tern/omp/bin/omp
       shadows /home/oritwoen/.cache/.bun/bin/omp
     ● opencode        OpenCode CLI            v2.3.2    agent                       /usr/bin/opencode
-    ● prime-agent     Prime Agent             v0.10.3   advisor · agent             /home/oritwoen/.local/bin/prime-agent
+    ● prime-agent     Prime Agent             v0.10.3   agent                       /home/oritwoen/.local/bin/prime-agent
     ● pi              Pi Coding Agent         v1.6.1    advisor · readOnly · agent  /home/oritwoen/.pi/agent/bin/pi
       shadows /usr/bin/pi
     ● vibe            Mistral Vibe            v3.1.3    readOnly · agent            /home/oritwoen/.local/bin/vibe
