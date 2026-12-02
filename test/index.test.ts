@@ -438,10 +438,20 @@ describe("@agntn/harnesses", () => {
     expect(typeof harness.isInstalled()).toBe("boolean");
   });
 
-  it("should expose detected version without throwing", () => {
-    const harness = getHarness("codex");
-    const v = harness.version;
-    expect(v === null || typeof v === "string").toBe(true);
+  it("should read the version off the codex on PATH, and null without one", () => {
+    const root = mkdtempSync(join(tmpdir(), "harnesses-codex-version-"));
+
+    try {
+      writeFileSync(join(root, "codex"), "#!/bin/sh\necho 'codex-cli 1.2.3'\n");
+      chmodSync(join(root, "codex"), 0o755);
+      vi.stubEnv("PATH", root);
+      expect(getHarness("codex").version).toBe("1.2.3");
+
+      rmSync(join(root, "codex"));
+      expect(getHarness("codex").version).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("should read the Freebuff version without starting its updater wrapper", () => {
