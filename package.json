@@ -47,8 +47,9 @@
     "lint": "pnpm build && vp lint && vp fmt --check",
     "lint:fix": "pnpm build && vp lint --fix && vp fmt && pnpm build",
     "typecheck": "tsgo --noEmit --skipLibCheck && pnpm build && tsgo --noEmit --skipLibCheck -p tsconfig.extensions.json",
-    "test": "vp test watch",
+    "test": "vp test run",
     "test:run": "vp test run",
+    "test:watch": "vp test watch",
     "prepack": "pnpm run build"
   },
   "dependencies": {
