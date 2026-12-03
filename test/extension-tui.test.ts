@@ -297,6 +297,31 @@ describe("Pi and OMP extension renderers", () => {
     ]);
   });
 
+  it("wraps a long OMP call and error header instead of letting OMP cut them", () => {
+    const definition = tool(ompTools, "harnesses_run");
+    if (typeof definition.renderCall !== "function") throw new TypeError("Missing renderCall");
+    if (typeof definition.renderResult !== "function") throw new TypeError("Missing renderResult");
+    const call: unknown = Reflect.apply(definition.renderCall, definition, [
+      { id: "pi", prompt: "x".repeat(200) },
+      { isPartial: false },
+      plainTheme,
+    ]);
+    const failure: unknown = Reflect.apply(definition.renderResult, definition, [
+      { details: { error: "e".repeat(200) }, isError: true },
+      { isPartial: false },
+      plainTheme,
+    ]);
+    for (const component of [call, failure]) {
+      if (!isRecord(component) || typeof component.render !== "function") {
+        throw new TypeError("Renderer did not return rows");
+      }
+      const rows: unknown = Reflect.apply(component.render, component, [40]);
+      if (!Array.isArray(rows)) throw new TypeError("Rows are not a list");
+      expect(rows.length).toBeGreaterThan(1);
+      for (const row of rows) expect(String(row).length).toBeLessThanOrEqual(40);
+    }
+  });
+
   it("sanitizes result metadata in both hosts", () => {
     const piLine = renderResult(tool(piTools, "harnesses_info"), false);
     const ompLine = renderResult(tool(ompTools, "harnesses_info"), true);

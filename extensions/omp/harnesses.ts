@@ -7,6 +7,7 @@ import { registerOmpTools, type OmpRenderers } from "@agntn/tools/omp";
 import type * as HarnessToolList from "../../dist/tools.d.mts";
 import {
   harnessToolNames,
+  wrapCells,
   type HarnessToolName,
   type RenderedToolResult,
   type RenderOptions,
@@ -39,7 +40,15 @@ function rows(draw: (width: number) => string): { render: (width: number) => str
   let drawn = { width: Number.NaN, lines: [] as string[] };
   return {
     render(width: number) {
-      if (drawn.width !== width) drawn = { width, lines: draw(width).split("\n") };
+      if (drawn.width !== width) {
+        const room = Math.max(1, Math.floor(width));
+        drawn = {
+          width,
+          lines: draw(width)
+            .split("\n")
+            .flatMap((line) => wrapCells(line, room)),
+        };
+      }
       return drawn.lines;
     },
   };
