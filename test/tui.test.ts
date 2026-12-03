@@ -3,6 +3,7 @@ import {
   renderToolCall,
   renderToolResult,
   sanitizeTerminalText,
+  wrapCells,
 } from "../extensions/shared/tui.ts";
 
 const plainTheme = {};
@@ -150,6 +151,33 @@ describe("shared extension TUI", () => {
     );
 
     expect(expanded).toContain(marker);
+  });
+
+  it("wraps expanded output to the viewport, keeping wide characters whole", () => {
+    const expanded = renderToolResult(
+      "harnesses_info",
+      { content: [{ type: "text", text: "abcdef\n日本語x\n1\u{FE0F}\u{20E3}a\u{301}bc" }] },
+      false,
+      { expanded: true, viewportWidth: 6 },
+      plainTheme,
+    );
+
+    expect(expanded).toBe(
+      "✓ (read)\n  abcd\n  ef\n  日本\n  語x\n  1\u{FE0F}\u{20E3}a\u{301}b\n  c",
+    );
+  });
+
+  it("counts an emoji with a skin tone as two cells", () => {
+    expect(wrapCells("👍🏽👍🏽ab", 4)).toEqual(["👍🏽👍🏽", "ab"]);
+  });
+
+  it("carries colors over to the next row", () => {
+    const red = "\u001B[31m";
+    const reset = "\u001B[39m";
+    expect(wrapCells(`${red}abcdef${reset}g`, 4)).toEqual([
+      `${red}abcd\u001B[0m`,
+      `${red}ef${reset}g`,
+    ]);
   });
 
   it("stops reading content after the expanded body limit", () => {
