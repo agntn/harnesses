@@ -1,19 +1,8 @@
 import { validateInput } from "@agntn/tools";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-vi.mock("@oh-my-pi/pi-coding-agent", () => ({
-  Text: class {
-    readonly text: string;
-
-    constructor(text: string) {
-      this.text = text;
-    }
-
-    render(): string[] {
-      return [this.text];
-    }
-  },
-}));
+/* The extension takes nothing from OMP at runtime since `Text` went away. */
+vi.mock("@oh-my-pi/pi-coding-agent", () => ({}));
 
 import ompExtension from "../extensions/omp/harnesses.ts";
 import piExtension from "../extensions/pi/harnesses.ts";
@@ -285,6 +274,27 @@ describe("Pi and OMP extension renderers", () => {
       expect(content).not.toContain("https://example.com");
       expect(content.length).toBeLessThan(120);
     }
+  });
+
+  it("wraps an expanded OMP answer to the width it draws at", () => {
+    const definition = tool(ompTools, "harnesses_info");
+    if (typeof definition.renderResult !== "function") throw new TypeError("Missing renderResult");
+    const result = { content: [{ type: "text", text: "y".repeat(30) }], details: { id: "pi" } };
+    const component: unknown = Reflect.apply(definition.renderResult, definition, [
+      result,
+      { expanded: true, isPartial: false },
+      plainTheme,
+    ]);
+    if (!isRecord(component) || typeof component.render !== "function") {
+      throw new TypeError("Renderer did not return rows");
+    }
+
+    expect(Reflect.apply(component.render, component, [12])).toEqual([
+      "✓ (read) pi",
+      `  ${"y".repeat(10)}`,
+      `  ${"y".repeat(10)}`,
+      `  ${"y".repeat(10)}`,
+    ]);
   });
 
   it("sanitizes result metadata in both hosts", () => {

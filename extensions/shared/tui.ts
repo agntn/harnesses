@@ -44,6 +44,8 @@ export interface RenderOptions {
   isPartial?: boolean;
   spinnerFrame?: number;
   executionStarted?: boolean;
+  /** Cells per row; OMP cuts anything wider. */
+  viewportWidth?: number;
 }
 
 export interface RenderedToolResult {
@@ -58,6 +60,27 @@ const FIELD_SCAN_LIMIT = 2048;
 const RESULT_BODY_LIMIT = 16_000;
 const TERMINAL_UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const MALFORMED_SURROGATE = /\p{Cs}/gu;
+/** Two-cell code points, the same table `@agntn/tools` wraps with. */
+const WIDE =
+  /^(?:\p{Extended_Pictographic}|[\u1100-\u115F\u231A\u231B\u2329\u232A\u2630-\u2637\u268A-\u268F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DFF\u4E00-\u9FFF\uA000-\uA4CF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE19\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\u{16FE0}-\u{18DFF}\u{1AFF0}-\u{1B2FF}\u{1D15E}-\u{1D164}\u{1D1BB}-\u{1D1C0}\u{1D300}-\u{1D376}\u{1F000}-\u{1FAFF}\u{20000}-\u{3FFFD}])$/u;
+const ZERO_WIDTH = /^[\p{Mn}\p{Me}]$/u;
+const EMOJI = /^\p{RGI_Emoji}$/v;
+let graphemes: Intl.Segmenter | undefined;
+
+/**
+ * Counts cells, never fewer than a terminal draws.
+ *
+ * @param grapheme - One grapheme.
+ * @returns {number} Cells it takes.
+ */
+function graphemeCells(grapheme: string): number {
+  let size = 0;
+  for (const point of grapheme.normalize("NFC")) {
+    if (WIDE.test(point)) size += 2;
+    else if (!ZERO_WIDTH.test(point)) size += 1;
+  }
+  return Math.max(EMOJI.test(grapheme) ? 2 : 1, size);
+}
 
 function cutAt(text: string, end: number): string {
   const last = text.codePointAt(end - 1);
@@ -115,14 +138,40 @@ function resultText(result: RenderedToolResult): string {
   return parts.join("\n");
 }
 
-function expandedBody(result: RenderedToolResult, theme: StatusTheme): string[] {
+/**
+ * Wraps a line at `room` cells without splitting a grapheme.
+ *
+ * @param text - Line without escapes.
+ * @param room - Cells per piece, or `undefined` to keep the line whole.
+ * @returns {string[]} The pieces, at least one.
+ */
+function wrapCells(text: string, room: number | undefined): string[] {
+  if (room === undefined) return [text];
+  const pieces = [""];
+  let used = 0;
+  graphemes ??= new Intl.Segmenter();
+  for (const { segment } of graphemes.segment(text)) {
+    const size = graphemeCells(segment);
+    if (used > 0 && used + size > room) {
+      pieces.push("");
+      used = 0;
+    }
+    pieces[pieces.length - 1] += segment;
+    used += size;
+  }
+  return pieces;
+}
+
+function expandedBody(result: RenderedToolResult, theme: StatusTheme, width?: number): string[] {
   const body = resultText(result);
   if (body.length === 0) return [];
   const truncated = body.length > RESULT_BODY_LIMIT;
   const bounded = truncated ? `${cutAt(body, RESULT_BODY_LIMIT - 1)}…` : body;
+  const room = width === undefined ? undefined : Math.max(1, Math.floor(width) - 2);
   return bounded
     .split(/\r?\n/)
-    .map((line) => `  ${paint(theme, "toolOutput", cleanTerminalText(line))}`);
+    .flatMap((line) => wrapCells(cleanTerminalText(line), room))
+    .map((piece) => `  ${paint(theme, "toolOutput", piece)}`);
 }
 
 type CallDescriptionContext = Readonly<{
@@ -386,6 +435,6 @@ export function renderToolResult(
   if (summary) parts.push(summary);
 
   const header = parts.join(" ");
-  const body = options.expanded === true ? expandedBody(result, theme) : [];
+  const body = options.expanded === true ? expandedBody(result, theme, options.viewportWidth) : [];
   return body.length > 0 ? [header, ...body].join("\n") : header;
 }
