@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { getHarness, listHarnesses } from "../src/index.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -421,6 +421,51 @@ describe("harnesses usage paths", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("Unknown harness: bad id");
     expect(result.stderr).not.toContain(bidiOverride);
+  });
+
+  it("harnesses mcp-servers add keeps spaces in --args and commas in --env", () => {
+    const project = mkdtempSync(join(tmpdir(), "harnesses-mcp-add-"));
+    onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+    mkdirSync(join(project, ".git"));
+    const add = (...words: readonly string[]): SpawnSyncReturns<string> =>
+      spawnSync(
+        process.execPath,
+        [cli, "mcp-servers", "add", "pi", "probe", "--scope", "project", ...words],
+        { cwd: project, encoding: "utf8", env: { ...process.env, HOME: project }, timeout: 20_000 },
+      );
+
+    const written = add(
+      "--command",
+      "node",
+      "--args",
+      "srv.mjs",
+      "--args",
+      "--config",
+      "--args",
+      "/a b/x.json",
+      "--env",
+      "ALLOWED=a,b",
+      "--env",
+      "QUERY=x=y",
+      "--env",
+      "EMPTY=",
+    );
+
+    expect(written.status, written.stderr).toBe(0);
+    const config: unknown = JSON.parse(readFileSync(join(project, ".pi/mcp.json"), "utf8"));
+    expect(config).toEqual({
+      mcpServers: {
+        probe: {
+          type: "stdio",
+          command: "node",
+          args: ["srv.mjs", "--config", "/a b/x.json"],
+          env: { ALLOWED: "a,b", QUERY: "x=y", EMPTY: "" },
+        },
+      },
+    });
+    const keyless = add("--command", "node", "--env", "=a");
+    expect(keyless.status).toBe(1);
+    expect(keyless.stderr).toContain('--env takes KEY=VALUE, not "=a"');
   });
 
   it("harnesses mcp serves the server over stdio", () => {
