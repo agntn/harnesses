@@ -1470,6 +1470,23 @@ describe("runHarness tool operation", () => {
     },
   );
 
+  it.runIf(process.platform === "win32")(
+    "does not report an unverified dsh.cmd as DeepSeek Harness",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "harnesses-dsh-windows-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      onTestFinished(() => vi.unstubAllEnvs());
+      const shim = join(root, "dsh.cmd");
+      await writeFile(shim, "@echo off\r\necho Distributed Shell version 0.25.10\r\n");
+      const system = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+      vi.stubEnv("PATH", [root, system].join(delimiter));
+      expect(execFileSync("where", ["dsh"], { encoding: "utf8" }).trim()).toContain(shim);
+      const dsh = getHarness("dsh");
+      await expect(dsh.probe()).resolves.toEqual({ installed: false, version: null });
+      expect(dsh.isInstalled()).toBe(false);
+    },
+  );
+
   it.skipIf(process.platform === "win32")(
     "keeps the pi probe inside the caller's deadline",
     async () => {

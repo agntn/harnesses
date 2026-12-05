@@ -18,13 +18,13 @@ export default class Dsh extends Harness {
   readonly binaries = ["dsh"];
 
   /**
-   * A `dsh` without a bare version is someone else's. Windows' `dsh.cmd` won't run unshelled.
+   * Only a directly executable `dsh` with a bare version counts.
    *
    * @returns {boolean} Whether the `dsh` on PATH is DeepSeek Harness.
    */
   override isInstalled(): boolean {
     if (!super.isInstalled()) return false;
-    return process.platform === "win32" || this.version !== null;
+    return this.version !== null;
   }
 
   override get version(): string | null {
@@ -47,7 +47,6 @@ export default class Dsh extends Harness {
    */
   override async probe(): Promise<HarnessProbe> {
     if (!(await anyOnPath(this.binaries))) return { installed: false, version: null };
-    if (process.platform === "win32") return { installed: true, version: this.version };
     const output = await versionOutput(this.binaries[0] ?? "dsh");
     const version = output === null ? null : dshVersion(output);
     return { installed: version !== null, version };
