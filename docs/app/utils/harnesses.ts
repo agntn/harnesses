@@ -30,6 +30,11 @@ const PRESENTATION: Record<string, { icon: string; short: string; blurb: string 
     short: "Cursor",
     blurb: "cursor-agent is the CLI. Scans Claude and Codex skills directories on its own.",
   },
+  dsh: {
+    icon: "i-simple-icons-deepseek",
+    short: "DSH",
+    blurb: "DeepSeek's harness where everything is a plugin. YAML patches per profile, zstd logs, no one-shot yet.",
+  },
   freebuff: {
     icon: "i-lucide-ghost",
     short: "Freebuff",

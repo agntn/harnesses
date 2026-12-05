@@ -39,6 +39,7 @@ describe("@agntn/harnesses", () => {
       "claude",
       "codex",
       "cursor",
+      "dsh",
       "freebuff",
       "gemini",
       "github-copilot",
@@ -362,6 +363,7 @@ describe("@agntn/harnesses", () => {
       claude: { audio: false, video: false },
       codex: { audio: false, video: false },
       cursor: { audio: false, video: false },
+      dsh: { audio: false, video: false },
       freebuff: { audio: false, video: false },
       gemini: { audio: true, video: false },
       "github-copilot": { audio: false, video: false },
@@ -612,6 +614,20 @@ describe("@agntn/harnesses", () => {
 
     vi.stubEnv("PI_CODING_AGENT", "true");
     expect(detectHarnessFromEnv()?.id).toBe("pi");
+  });
+
+  /** DSH sets DSH_SHELL in every shell call, so a CLI it starts is still that CLI. */
+  it("should name the CLI DeepSeek Harness runs ahead of DSH itself", () => {
+    for (const harness of getAllHarnesses()) {
+      for (const v of harness.detection.envVars) {
+        vi.stubEnv(v, "");
+      }
+    }
+    vi.stubEnv("DSH_SHELL", "1");
+    expect(detectHarnessFromEnv()?.id).toBe("dsh");
+
+    vi.stubEnv("CLAUDECODE", "1");
+    expect(detectHarnessFromEnv()?.id).toBe("claude");
   });
 
   it("should detect cursor from env vars", () => {

@@ -3,6 +3,7 @@ import Antigravity from "./antigravity.ts";
 import Claude from "./claude.ts";
 import Codex from "./codex.ts";
 import Cursor from "./cursor.ts";
+import Dsh from "./dsh.ts";
 import Freebuff from "./freebuff.ts";
 import Gemini from "./gemini.ts";
 import GitHubCopilot from "./github-copilot.ts";
@@ -19,7 +20,7 @@ import Vibe from "./vibe.ts";
 
 /**
  * Env detection walks this list in order, so a fork that keeps its parent's marker goes first,
- * and Hermes and OpenBot, whose markers every CLI they start inherits, go last.
+ * and DeepSeek Harness, Hermes and OpenBot, whose markers every CLI they start inherits, go last.
  */
 export const harnesses: HarnessConstructor[] = [
   Antigravity,
@@ -39,6 +40,7 @@ export const harnesses: HarnessConstructor[] = [
   PrimeAgent,
   Pi,
   Vibe,
+  Dsh,
   Hermes,
   OpenBot,
 ];

@@ -20,7 +20,7 @@ export default defineNuxtConfig({
     domain: "https://harnesses.agntn.dev",
     title: "@agntn/harnesses",
     description:
-      "Metadata registry for seventeen AI coding harnesses: paths with evidence levels, detection, headless invocation, MCP and AGENTS.md sync.",
+      "Metadata registry for eighteen AI coding harnesses: paths with evidence levels, detection, headless invocation, MCP and AGENTS.md sync.",
     sections: [
       {
         title: "Tools",
@@ -101,6 +101,7 @@ export default defineNuxtConfig({
         "lucide:x",
         "simple-icons:anthropic",
         "simple-icons:cursor",
+        "simple-icons:deepseek",
         "simple-icons:github",
         "simple-icons:githubcopilot",
         "simple-icons:google",
