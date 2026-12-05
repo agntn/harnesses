@@ -641,6 +641,7 @@ describe("normalized invocation", () => {
   it("returns null for a harness without a headless mode", () => {
     expect(getHarness("mastracode").buildInvocation("x")).toBeNull();
     expect(getHarness("freebuff").buildInvocation("x")).toBeNull();
+    expect(getHarness("dsh").buildInvocation("x")).toBeNull();
   });
 
   it("expands the structured template when requested", () => {
@@ -1437,6 +1438,52 @@ describe("runHarness tool operation", () => {
       const run = await runHarness("pi", "hi", { tools: true });
       expect(run.isError).toBeUndefined();
       expect(run.content[0]?.text).toContain("ran -p hi");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "tells DeepSeek Harness from the dancer's shell that also installs as dsh",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "harnesses-dsh-impostor-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      onTestFinished(() => vi.unstubAllEnvs());
+      vi.stubEnv("PATH", await systemCommands(root, "which"));
+      const putOnPath = async (name: string, version: string, code: number) => {
+        const dir = join(root, name);
+        await mkdir(dir);
+        const script = `#!/bin/sh\nprintf '${version}\\n'\nexit ${code}\n`;
+        await writeFile(join(dir, "dsh"), script, { mode: 0o755 });
+        vi.stubEnv("PATH", `${dir}${delimiter}${process.env.PATH ?? ""}`);
+      };
+      const dsh = getHarness("dsh");
+      const row = async () =>
+        (await detectHarnesses()).details.harnesses.find(({ id }) => id === "dsh");
+
+      await putOnPath("dancer", "Distributed Shell / Dancers shell version 0.25.10 ", 1);
+      expect(await row()).toMatchObject({ installed: false, version: null });
+      expect(dsh.isInstalled()).toBe(false);
+
+      await putOnPath("deepseek", "0.2.2-rc.5", 0);
+      expect(await row()).toMatchObject({ installed: true, version: "0.2.2-rc.5" });
+      expect(dsh.isInstalled()).toBe(true);
+      expect(dsh.version).toBe("0.2.2-rc.5");
+    },
+  );
+
+  it.runIf(process.platform === "win32")(
+    "does not report an unverified dsh.cmd as DeepSeek Harness",
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), "harnesses-dsh-windows-"));
+      onTestFinished(() => rm(root, { recursive: true, force: true }));
+      onTestFinished(() => vi.unstubAllEnvs());
+      const shim = join(root, "dsh.cmd");
+      await writeFile(shim, "@echo off\r\necho Distributed Shell version 0.25.10\r\n");
+      const system = join(process.env.SystemRoot ?? "C:\\Windows", "System32");
+      vi.stubEnv("PATH", [root, system].join(delimiter));
+      expect(execFileSync("where", ["dsh"], { encoding: "utf8" }).trim()).toContain(shim);
+      const dsh = getHarness("dsh");
+      await expect(dsh.probe()).resolves.toEqual({ installed: false, version: null });
+      expect(dsh.isInstalled()).toBe(false);
     },
   );
 

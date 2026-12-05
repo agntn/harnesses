@@ -10,6 +10,7 @@ const WALK = [
   "kilo",
   "vibe",
   "hermes",
+  "dsh",
   "grok",
   "omp",
   "cursor",
