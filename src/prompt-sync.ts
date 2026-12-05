@@ -13,6 +13,7 @@ import {
   CHECK_DETAIL,
   backupDestination,
   isInsideDirectory,
+  type SyncCheckOptions,
   syncDirectoryLink,
   tempPath,
 } from "./directory-link.ts";
@@ -208,14 +209,15 @@ function geminiContent(template: PromptTemplate): string {
   return fields.join("\n");
 }
 
+/** A harness's Gemini command directory and its prompt source. */
+type GeminiTarget = Readonly<{ id: string; targetDir: string; sourceDir: string }>;
+
 function syncGeminiTemplate(
-  id: string,
-  targetDir: string,
+  target: GeminiTarget,
   template: PromptTemplate,
-  check: boolean,
-  options: ResolveOptions,
+  options: Readonly<SyncCheckOptions>,
 ): PromptTemplateTargetResult {
-  const path = join(targetDir, `${template.name}.toml`);
+  const path = join(target.targetDir, `${template.name}.toml`);
   const content = template.gemini ?? geminiContent(template);
   const state = inspectDestination(path);
   if (state.kind === "owned-file" && state.content === content) {
@@ -232,12 +234,14 @@ function syncGeminiTemplate(
   }
 
   const action = GEMINI_ACTION[state.kind];
-  if (check) {
+  if (options.check) {
     return { name: template.name, source: template.path, path, action, detail: CHECK_DETAIL };
   }
 
   let detail: string | undefined;
-  if (GEMINI_BACKUP[state.kind]) detail = backupDestination("prompts", id, path, options);
+  if (GEMINI_BACKUP[state.kind]) {
+    detail = backupDestination({ kind: "prompts", id: target.id }, path, options);
+  }
   writeTemplate(path, content);
   return { name: template.name, source: template.path, path, action, detail };
 }
@@ -257,13 +261,11 @@ function staleGeminiSource(path: string, sourceDir: string): string | null {
 // The Gemini directory keeps only commands generated from the source. Stale
 // generated files are deleted; anything else is moved to a backup.
 function pruneGeminiTarget(
-  id: string,
-  targetDir: string,
-  sourceDir: string,
+  target: GeminiTarget,
   activeNames: ReadonlySet<string>,
-  check: boolean,
-  options: ResolveOptions,
+  options: Readonly<SyncCheckOptions>,
 ): PromptTemplateTargetResult[] {
+  const { id, targetDir, sourceDir } = target;
   let entries;
   try {
     entries = readdirSync(targetDir);
@@ -278,7 +280,7 @@ function pruneGeminiTarget(
       const path = join(targetDir, entry);
       const name = basename(entry, extname(entry));
       const source = staleGeminiSource(path, sourceDir);
-      if (check) {
+      if (options.check) {
         return {
           name,
           ...(source === null ? {} : { source }),
@@ -295,18 +297,17 @@ function pruneGeminiTarget(
         name,
         path,
         action: "removed",
-        detail: backupDestination("prompts", id, path, options),
+        detail: backupDestination({ kind: "prompts", id }, path, options),
       };
     });
 }
 
 function syncTarget(
   harness: Harness,
-  templates: readonly PromptTemplate[],
-  sourceDir: string,
-  check: boolean,
-  options: ResolveOptions,
+  prompts: Readonly<{ templates: readonly PromptTemplate[]; sourceDir: string }>,
+  options: Readonly<SyncCheckOptions>,
 ): PromptSyncTargetResult {
+  const { templates, sourceDir } = prompts;
   const target = harness.promptTemplateSyncTarget;
   if (target === null) {
     return {
@@ -331,16 +332,15 @@ function syncTarget(
       id: harness.id,
       path: targetDir,
       format: resolved.format,
-      ...syncDirectoryLink("prompts", harness.id, targetDir, sourceDir, check, options),
+      ...syncDirectoryLink({ kind: "prompts", id: harness.id, targetDir, sourceDir }, options),
       templates: [],
     };
   }
 
-  const results = templates.map((template) =>
-    syncGeminiTemplate(harness.id, targetDir, template, check, options),
-  );
+  const gemini = { id: harness.id, targetDir, sourceDir };
+  const results = templates.map((template) => syncGeminiTemplate(gemini, template, options));
   const activeNames = new Set(templates.map((template) => `${template.name}.toml`));
-  results.push(...pruneGeminiTarget(harness.id, targetDir, sourceDir, activeNames, check, options));
+  results.push(...pruneGeminiTarget(gemini, activeNames, options));
   return {
     id: harness.id,
     path: targetDir,
@@ -377,6 +377,8 @@ export function syncPromptTemplates(
     source,
     check,
     templates: prepared.map((template) => template.name),
-    targets: harnesses.map((harness) => syncTarget(harness, prepared, source, check, options)),
+    targets: harnesses.map((harness) =>
+      syncTarget(harness, { templates: prepared, sourceDir: source }, { ...options, check }),
+    ),
   };
 }

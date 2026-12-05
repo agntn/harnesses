@@ -345,11 +345,11 @@ function withSession(
 }
 
 function buildInvocationArgs(
-  template: readonly string[],
-  prompt: string,
+  request: Readonly<{ template: readonly string[]; prompt: string }>,
   invocation: HarnessInvocation,
   options: InvocationOptions,
 ): string[] {
+  const { template, prompt } = request;
   return [
     ...fillArgs(withSession(template, invocation, options), "{prompt}", prompt),
     ...fillArgs(invocation.modelArgs, "{model}", options.model),
@@ -802,7 +802,10 @@ export abstract class Harness {
     if (accessConflictError(this.id, this.invocation, options) !== null) return null;
     const template = invocationTemplate(this.invocation, requestedInvocationMode(options));
     if (!template) return null;
-    return { command, args: buildInvocationArgs(template, prompt, this.invocation, options) };
+    return {
+      command,
+      args: buildInvocationArgs({ template, prompt }, this.invocation, options),
+    };
   }
 
   /**

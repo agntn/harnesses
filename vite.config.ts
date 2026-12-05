@@ -2,6 +2,8 @@ import oxfmt from "@agntn/ox/oxfmt";
 import oxlint from "@agntn/ox/oxlint";
 import { defineConfig } from "vite-plus";
 
+const [severity, options] = oxlint.rules["typescript/prefer-readonly-parameter-types"];
+
 export default defineConfig({
   test: {
     globals: true,
@@ -14,9 +16,11 @@ export default defineConfig({
       ...oxlint.rules,
       /** Existing public and host DTOs stay mutable for source compatibility. */
       "typescript/prefer-readonly-parameter-types": [
-        "error",
+        severity,
         {
+          ...options,
           allow: [
+            ...options.allow,
             {
               from: "file",
               name: [
@@ -42,27 +46,10 @@ export default defineConfig({
                 "RunFailure",
                 "RunOptions",
                 "StatusTheme",
-                "ToolResult",
               ],
             },
-            { from: "lib", name: ["AbortSignal", "ReadonlyMap", "ReadonlySet"] },
-            {
-              from: "package",
-              name: ["ToolCallContext", "ToolDefinition"],
-              package: "@agntn/tools",
-            },
-            {
-              from: "package",
-              name: "ExtensionAPI",
-              package: "@earendil-works/pi-coding-agent",
-            },
-            {
-              from: "package",
-              name: ["ExtensionAPI", "ToolDefinition"],
-              package: "@oh-my-pi/pi-coding-agent",
-            },
+            { from: "package", name: "ToolCallContext", package: "@agntn/tools" },
           ],
-          ignoreInferredTypes: true,
         },
       ],
     },

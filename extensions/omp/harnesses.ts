@@ -60,15 +60,17 @@ export default async function harnessesExtension(pi: ExtensionAPI): Promise<void
   function statusRenderers(tool: HarnessToolName): OmpRenderers {
     return {
       renderCall(args: unknown, options: RenderOptions, theme: StatusTheme) {
-        return rows(() => renderToolCall(tool, args, options, theme));
+        return rows(() => renderToolCall({ tool, args, options }, theme));
       },
       renderResult(result: RenderedToolResult, options: RenderOptions, theme: StatusTheme) {
         return rows((width) =>
           renderToolResult(
-            tool,
-            result,
-            result.isError === true,
-            { ...options, viewportWidth: width },
+            {
+              tool,
+              result,
+              isError: result.isError === true,
+              options: { ...options, viewportWidth: width },
+            },
             theme,
           ),
         );

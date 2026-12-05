@@ -23,6 +23,15 @@ import type { ResolveOptions } from "./types.ts";
 /** Kind of synchronized directory; names the backup folder under `diverged/`. */
 export type LinkedDirectoryKind = "prompts" | "skills";
 
+/** Directory kind and harness id, which name the backup folder. */
+export type BackupOwner = Readonly<{ kind: LinkedDirectoryKind; id: string }>;
+
+/** A harness destination meant to be one link to the source. */
+export type DirectoryLink = BackupOwner & Readonly<{ targetDir: string; sourceDir: string }>;
+
+/** Path overrides, plus `check` to only report. */
+export type SyncCheckOptions = ResolveOptions & { check: boolean };
+
 export type DirectoryLinkAction = "linked" | "relinked" | "adopted" | "unchanged" | "skipped";
 
 /** Outcome of linking one harness destination to the source directory. */
@@ -60,19 +69,17 @@ function realDirectory(path: string): string {
  * Moves a destination into `diverged/<kind>/<id>` under the agntn data
  * directory. A symlink is recreated there instead of moving its target.
  *
- * @param kind - Synchronized directory kind.
- * @param id - Harness id.
+ * @param owner - Directory kind and harness id.
  * @param path - Destination to move away.
  * @param options - Path-resolution overrides.
  * @returns {string} The backup path.
  */
 export function backupDestination(
-  kind: LinkedDirectoryKind,
-  id: string,
+  owner: BackupOwner,
   path: string,
   options: ResolveOptions,
 ): string {
-  const backupDir = join(agntnDataDir(options), "diverged", kind, id);
+  const backupDir = join(agntnDataDir(options), "diverged", owner.kind, owner.id);
   mkdirSync(backupDir, { recursive: true });
   const backup = join(backupDir, `${basename(path)}-${Date.now()}-${randomUUID()}`);
   if (lstatSync(path).isSymbolicLink()) {
@@ -176,14 +183,13 @@ function inspectLocalDirectory(targetDir: string, sourceDir: string): DirectoryS
 }
 
 function clearDirectory(
-  kind: LinkedDirectoryKind,
-  id: string,
-  targetDir: string,
+  link: DirectoryLink,
   state: DirectoryState,
   options: ResolveOptions,
 ): string | undefined {
+  const { targetDir } = link;
   if (state.kind === "wrong-link" || state.kind === "local-files") {
-    return backupDestination(kind, id, targetDir, options);
+    return backupDestination(link, targetDir, options);
   }
   if (state.kind === "legacy-links") {
     for (const entry of state.entries) unlinkSync(entry);
@@ -197,30 +203,23 @@ function clearDirectory(
  * are replaced; a wrong link or local content is backed up first. In check
  * mode nothing is written.
  *
- * @param kind - Synchronized directory kind.
- * @param id - Harness id, used for the backup folder.
- * @param targetDir - Harness destination.
- * @param sourceDir - Canonical source directory.
- * @param check - Report the intended change without writing it.
- * @param options - Path-resolution overrides.
+ * @param link - Kind, harness id, destination and source.
+ * @param options - Path overrides and `check`.
  * @returns {DirectoryLinkOutcome} The action taken or intended.
  */
 export function syncDirectoryLink(
-  kind: LinkedDirectoryKind,
-  id: string,
-  targetDir: string,
-  sourceDir: string,
-  check: boolean,
-  options: ResolveOptions,
+  link: DirectoryLink,
+  options: Readonly<SyncCheckOptions>,
 ): DirectoryLinkOutcome {
+  const { targetDir, sourceDir } = link;
   const state = inspectDirectory(targetDir, sourceDir);
   const action = DIRECTORY_ACTION[state.kind];
   if (state.kind === "correct-link") return { action };
   const skip = SKIP_DETAIL[state.kind];
   if (skip !== undefined) return { action, detail: skip };
-  if (check) return { action, detail: CHECK_DETAIL };
+  if (options.check) return { action, detail: CHECK_DETAIL };
 
-  const detail = clearDirectory(kind, id, targetDir, state, options);
-  linkDirectory(targetDir, sourceDir, kind);
+  const detail = clearDirectory(link, state, options);
+  linkDirectory(targetDir, sourceDir, link.kind);
   return { action, detail };
 }

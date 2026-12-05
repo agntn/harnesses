@@ -22,6 +22,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, resolve, win32 } from "node:path";
+import type { SyncCheckOptions } from "./directory-link.ts";
 import { readIfExists } from "./files.ts";
 import type { Harness } from "./harness.ts";
 import { parseJsonc } from "./jsonc.ts";
@@ -79,11 +80,11 @@ function agentsConfigRecord(raw: string, configPath: string): Record<string, unk
 
 function agentsSource(
   value: unknown,
-  defaultSource: string,
+  config: Readonly<{ path: string; defaultSource: string }>,
   options: ResolveOptions,
-  configPath: string,
 ): string {
-  if (value === undefined) return defaultSource;
+  const configPath = config.path;
+  if (value === undefined) return config.defaultSource;
   if (typeof value !== "string" || value.length === 0) {
     throw new Error(`Agents config at ${configPath} has an invalid source: expected a path string`);
   }
@@ -161,7 +162,11 @@ export function readAgentsConfig(options: ResolveOptions = {}): AgentsConfig {
 
   const record = agentsConfigRecord(raw, configPath);
   return {
-    source: agentsSource(record.source, defaults.source, options, configPath),
+    source: agentsSource(
+      record.source,
+      { path: configPath, defaultSource: defaults.source },
+      options,
+    ),
     companions: agentsCompanions(record.companions, configPath),
     excludes: agentsExcludes(record.excludes, configPath),
     configPath,
@@ -249,13 +254,15 @@ const CHECK_ACTION: Record<LinkState["kind"], AgentsFileResult["action"]> = {
   "diverged-file": "adopted",
 };
 
+/** One instructions file of a harness, linked to its master. */
+type FileTarget = Readonly<{ id: string; path: string; source: string }>;
+
 function applyFileTarget(
-  id: string,
-  path: string,
-  source: string,
+  target: FileTarget,
   state: LinkState,
   options: ResolveOptions,
 ): AgentsFileResult {
+  const { id, path, source } = target;
   if (state.kind === "diverged-file") {
     const backupDir = join(agntnConfigDir(options), "diverged");
     mkdirSync(backupDir, { recursive: true });
@@ -275,30 +282,24 @@ function applyFileTarget(
   return { path, action: "linked" };
 }
 
-function syncFileTarget(
-  id: string,
-  path: string,
-  source: string,
-  check: boolean,
-  options: ResolveOptions,
-): AgentsFileResult {
-  const state = inspectTarget(path, source);
+function syncFileTarget(target: FileTarget, options: Readonly<SyncCheckOptions>): AgentsFileResult {
+  const { path } = target;
+  const state = inspectTarget(path, target.source);
   if (state.kind === "correct-link") return { path, action: "unchanged" };
-  if (check) {
+  if (options.check) {
     return {
       path,
       action: CHECK_ACTION[state.kind],
       detail: "check mode: not applied",
     };
   }
-  return applyFileTarget(id, path, source, state, options);
+  return applyFileTarget(target, state, options);
 }
 
 function syncTarget(
   harness: Harness,
   config: AgentsConfig,
-  check: boolean,
-  options: ResolveOptions,
+  options: Readonly<SyncCheckOptions>,
 ): AgentsTargetResult {
   if (config.excludes.includes(harness.id)) {
     return { id: harness.id, action: "skipped", detail: "excluded by the agents config" };
@@ -312,7 +313,7 @@ function syncTarget(
   }
 
   const path = resolvePathTemplate(harness.agentsFile, options);
-  const target = syncFileTarget(harness.id, path, config.source, check, options);
+  const target = syncFileTarget({ id: harness.id, path, source: config.source }, options);
   if (config.companions.length === 0) return { id: harness.id, ...target };
 
   const companions = config.companions.map((relativePath) => {
@@ -320,7 +321,7 @@ function syncTarget(
     const companionPath = resolve(dirname(path), relativePath);
     return {
       source,
-      ...syncFileTarget(harness.id, companionPath, source, check, options),
+      ...syncFileTarget({ id: harness.id, path: companionPath, source }, options),
     };
   });
   return { id: harness.id, ...target, companions };
@@ -376,6 +377,6 @@ export function syncAgentsFiles(
   return {
     source: config.source,
     check,
-    targets: harnesses.map((harness) => syncTarget(harness, config, check, options)),
+    targets: harnesses.map((harness) => syncTarget(harness, config, { ...options, check })),
   };
 }

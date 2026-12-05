@@ -275,11 +275,10 @@ function callIcon(options: RenderOptions | undefined): string {
 }
 
 export function renderToolCall(
-  tool: HarnessToolName,
-  args: unknown,
-  options: RenderOptions | undefined,
+  call: Readonly<{ tool: HarnessToolName; args: unknown; options: RenderOptions | undefined }>,
   theme: StatusTheme,
 ): string {
+  const { tool, args, options } = call;
   const icon = callIcon(options);
   const iconColor = options?.isPartial === false ? "success" : "accent";
   const label = HARNESS_TOOL_LABELS[tool];
@@ -435,31 +434,33 @@ function infoBatchSize(tool: HarnessToolName, details: unknown): number | undefi
 }
 
 function resultSummary(
-  tool: HarnessToolName,
-  result: RenderedToolResult,
-  details: ResultDetails,
+  shown: Readonly<{ tool: HarnessToolName; result: RenderedToolResult; details: ResultDetails }>,
   state: ResultState,
   theme: StatusTheme,
 ): string | undefined {
+  const { tool, details } = shown;
   if (state.error) return paint(theme, "error", state.error);
   if (state.noop) return undefined;
-  const batchSize = infoBatchSize(tool, result.details);
+  const batchSize = infoBatchSize(tool, shown.result.details);
   const meta = batchSize === undefined ? resultMeta(tool, details) : [`${batchSize} harnesses`];
   return meta.length > 0 ? paint(theme, "muted", meta.join(" · ")) : undefined;
 }
 
 export function renderToolResult(
-  tool: HarnessToolName,
-  result: RenderedToolResult,
-  isError: boolean,
-  options: RenderOptions,
+  shown: Readonly<{
+    tool: HarnessToolName;
+    result: RenderedToolResult;
+    isError: boolean;
+    options: RenderOptions;
+  }>,
   theme: StatusTheme,
 ): string {
+  const { tool, result, options } = shown;
   const details = isRecord(result.details) ? result.details : {};
-  const state = resultState(result, details, isError);
+  const state = resultState(result, details, shown.isError);
   const icon = paint(theme, state.failed ? "error" : "success", state.failed ? "✗" : "✓");
   const parts = [icon, paint(theme, "accent", `(${statusLabel(tool, state)})`)];
-  const summary = resultSummary(tool, result, details, state, theme);
+  const summary = resultSummary({ tool, result, details }, state, theme);
   if (summary) parts.push(summary);
 
   const header = parts.join(" ");

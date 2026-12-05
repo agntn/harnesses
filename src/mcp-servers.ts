@@ -1058,26 +1058,31 @@ function tomlLayout(dialect: McpConfigFile["dialect"]): TomlLayout {
 /** The server a surgical edit targets, and whether it must exist afterwards. */
 type EditTarget = Readonly<{ name: string; shouldExist: boolean }>;
 
+/** A candidate edit: its format label and server map parser. */
+type EditedText = Readonly<{ label: string; read: () => Record<string, unknown> }>;
+
+/** One config file a write or removal goes through. */
+type ConfigFile = Readonly<{ entry: McpConfigFile; path: string }>;
+
 /**
  * Verifies a surgical edit before it is written: the result must still parse,
  * hold the expected state for the target server, and leave every other server
  * untouched.
  *
- * @param label - Format named in the refusal, TOML or JSONC.
  * @param beforeMap - Server map before the edit.
- * @param readAfter - Parses the server map out of the candidate text.
+ * @param edited - Format label and the candidate's parser.
  * @param target - Target server and whether it must remain.
  */
 function assertServerEdit(
-  label: string,
   beforeMap: Readonly<Record<string, unknown>>,
-  readAfter: () => Record<string, unknown>,
+  edited: EditedText,
   target: EditTarget,
 ): void {
   const { name, shouldExist } = target;
+  const { label } = edited;
   let afterMap: Record<string, unknown>;
   try {
-    afterMap = readAfter();
+    afterMap = edited.read();
   } catch (error) {
     throw new Error(
       `${label} edit produced an unparsable file, aborting: ${error instanceof Error ? error.message : String(error)}`,
@@ -1098,21 +1103,16 @@ function assertServerEdit(
   }
 }
 
-function assertTomlEdit(
-  beforeMap: Readonly<Record<string, unknown>>,
-  after: string,
-  key: readonly string[],
-  target: EditTarget,
-): void {
-  assertServerEdit("TOML", beforeMap, () => serverMapFromToml(after, key), target);
+function tomlEdit(after: string, key: readonly string[]): EditedText {
+  return { label: "TOML", read: () => serverMapFromToml(after, key) };
 }
 
 function addTomlServer(
-  path: string,
-  entry: McpConfigFile,
+  config: ConfigFile,
   server: McpServerConfig,
   options: Readonly<EditOptions>,
 ): boolean {
+  const { entry, path } = config;
   const { key } = entry;
   const layout = tomlLayout(entry.dialect);
   const before = readConfig(path, options) ?? "";
@@ -1123,24 +1123,24 @@ function addTomlServer(
   const body = stripped.replace(/\s+$/, "");
   const block = layout.render(key, server);
   const after = body ? `${body}\n\n${block}` : block;
-  assertTomlEdit(beforeMap, after, key, { name: server.name, shouldExist: true });
+  assertServerEdit(beforeMap, tomlEdit(after, key), { name: server.name, shouldExist: true });
   writeConfig(path, after, options);
   return replaced;
 }
 
 function removeTomlServer(
-  path: string,
-  entry: McpConfigFile,
+  config: ConfigFile,
   name: string,
   options: Readonly<EditOptions>,
 ): boolean {
+  const { entry, path } = config;
   const { key } = entry;
   const before = readConfig(path, options);
   if (before === null) return false;
   const beforeMap = serverMapFromToml(before, key);
   if (!Object.hasOwn(beforeMap, name)) return false;
   const after = tomlLayout(entry.dialect).strip(before, key, name);
-  assertTomlEdit(beforeMap, after, key, { name, shouldExist: false });
+  assertServerEdit(beforeMap, tomlEdit(after, key), { name, shouldExist: false });
   writeConfig(path, after, options);
   return true;
 }
@@ -1204,18 +1204,17 @@ function serverMapFromJsonc(
  * Sets or deletes one server in a JSONC config through a text edit, so the
  * comments and trailing commas around it survive.
  *
- * @param path - Config file path.
- * @param entry - Declared config file.
+ * @param config - Declared config file and its path.
  * @param target - Server name and its new raw entry, `undefined` to delete it.
  * @param options - Path overrides and the dry run of a check.
  * @returns {boolean} Whether the server was there before the edit.
  */
 function editJsoncServer(
-  path: string,
-  entry: McpConfigFile,
+  config: ConfigFile,
   target: Readonly<{ name: string; value: ((previous: unknown) => unknown) | undefined }>,
   options: Readonly<EditOptions>,
 ): boolean {
+  const { entry, path } = config;
   const before = readConfig(path, options) ?? "";
   const beforeMap = serverMapFromJsonc(before, entry.key, path);
   const existed = Object.hasOwn(beforeMap, target.name);
@@ -1224,10 +1223,8 @@ function editJsoncServer(
     Object.keys(beforeMap).length > 0 || hasJsoncValue(before) ? before : withRoot(before);
   const value = target.value?.(beforeMap[target.name]);
   const after = setJsonc(base, [...entry.key, target.name], value);
-  assertServerEdit("JSONC", beforeMap, () => serverMapFromJsonc(after, entry.key, path), {
-    name: target.name,
-    shouldExist: value !== undefined,
-  });
+  const edited = { label: "JSONC", read: () => serverMapFromJsonc(after, entry.key, path) };
+  assertServerEdit(beforeMap, edited, { name: target.name, shouldExist: value !== undefined });
   writeConfig(path, after, options);
   return existed;
 }
@@ -1239,37 +1236,33 @@ function editJsoncServer(
  *
  * @param harness - Target harness.
  * @param server - Normalized server configuration to write.
- * @param scope - User or project config scope.
- * @param options - Platform and path-resolution overrides.
+ * @param options - Scope, `user` by default, and path overrides.
  * @returns {{ path: string, replaced: boolean }} The written path and replacement status.
  */
 export function addMcpServer(
   harness: Harness,
   server: McpServerConfig,
-  scope: "user" | "project" = "user",
-  options: ResolveOptions = {},
+  options: Readonly<McpEditOptions> = {},
 ): { path: string; replaced: boolean } {
-  const { entry } = writableConfig(harness, scope, options);
-  return writeShapedServer(harness, shapeForDialect(server, entry.dialect), scope, options);
+  const config = writableConfig(harness, editScope(options), options);
+  return writeShapedServer(config, shapeForDialect(server, config.entry.dialect), options);
 }
 
 /**
  * Writes a server already shaped for the harness dialect. Shaping it again would read a
  * value the first pass took from the environment as a reference of its own.
  *
- * @param harness - Target harness.
+ * @param config - The harness config file {@link writableConfig} picked.
  * @param resolved - Server as {@link shapeForDialect} returned it for this harness.
- * @param scope - User or project config scope.
- * @param options - Platform and path-resolution overrides.
+ * @param options - Path overrides and the dry run of a check.
  * @returns {{ path: string, replaced: boolean }} The written path and replacement status.
  */
 function writeShapedServer(
-  harness: Harness,
+  config: ConfigFile,
   resolved: McpServerConfig,
-  scope: "user" | "project",
   options: Readonly<EditOptions>,
 ): { path: string; replaced: boolean } {
-  const { entry, path } = writableConfig(harness, scope, options);
+  const { entry, path } = config;
 
   if (entry.format === "sqlite") {
     const replaced = options.dryRun
@@ -1279,14 +1272,14 @@ function writeShapedServer(
   }
 
   if (entry.format === "toml") {
-    return { path, replaced: addTomlServer(path, entry, resolved, options) };
+    return { path, replaced: addTomlServer(config, resolved, options) };
   }
 
   if (entry.format === "jsonc") {
     const value = (previous: unknown) => replacementEntry(previous, resolved, entry.dialect);
     return {
       path,
-      replaced: editJsoncServer(path, entry, { name: resolved.name, value }, options),
+      replaced: editJsoncServer(config, { name: resolved.name, value }, options),
     };
   }
 
@@ -1305,17 +1298,16 @@ function writeShapedServer(
  *
  * @param harness - Target harness.
  * @param name - Server name to remove.
- * @param scope - User or project config scope.
- * @param options - Platform and path-resolution overrides.
+ * @param options - Scope, `user` by default, and path overrides.
  * @returns {{ path: string, removed: boolean }} The targeted path and removal status.
  */
 export function removeMcpServer(
   harness: Harness,
   name: string,
-  scope: "user" | "project" = "user",
-  options: ResolveOptions = {},
+  options: Readonly<McpEditOptions> = {},
 ): { path: string; removed: boolean } {
-  const result = removeConfigServer(harness, name, scope, options);
+  const scope = editScope(options);
+  const result = removeFromConfig(writableConfig(harness, scope, options), name, options);
   if (scope !== "user") return result;
   const siblings = mergedUserConfigs(harness, result.path, options).filter(
     (config) => removeFromConfig(config, name, options).removed,
@@ -1324,17 +1316,8 @@ export function removeMcpServer(
   return { path: siblings[0]?.path ?? result.path, removed: true };
 }
 
-function removeConfigServer(
-  harness: Harness,
-  name: string,
-  scope: "user" | "project",
-  options: Readonly<EditOptions>,
-): { path: string; removed: boolean } {
-  return removeFromConfig(writableConfig(harness, scope, options), name, options);
-}
-
 function removeFromConfig(
-  config: Readonly<{ entry: McpConfigFile; path: string }>,
+  config: ConfigFile,
   name: string,
   options: Readonly<EditOptions>,
 ): { path: string; removed: boolean } {
@@ -1347,11 +1330,11 @@ function removeFromConfig(
   }
 
   if (entry.format === "toml") {
-    return { path, removed: removeTomlServer(path, entry, name, options) };
+    return { path, removed: removeTomlServer(config, name, options) };
   }
 
   if (entry.format === "jsonc") {
-    return { path, removed: editJsoncServer(path, entry, { name, value: undefined }, options) };
+    return { path, removed: editJsoncServer(config, { name, value: undefined }, options) };
   }
 
   const raw = readConfig(path, options);
@@ -1406,6 +1389,27 @@ export interface SyncReport {
 /** Path overrides for a sync, and `check` to only report. */
 export interface McpSyncOptions extends ResolveOptions {
   check?: boolean;
+}
+
+/**
+ * Refuses the old positional scope, which would otherwise edit the user file.
+ *
+ * @param options - Third argument of an add or remove.
+ * @returns {"user" | "project"} The scope to edit.
+ */
+function editScope(options: Readonly<McpEditOptions>): "user" | "project" {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError(
+      `Expected options like { scope: "project" }, got ${JSON.stringify(options)}`,
+    );
+  }
+  return options.scope ?? "user";
+}
+
+/** Options accepted by {@link addMcpServer} and {@link removeMcpServer}. */
+export interface McpEditOptions extends ResolveOptions {
+  /** The config file to edit; `user` when left out. */
+  scope?: "user" | "project";
 }
 
 function canonical(server: McpServerConfig): string {
@@ -1547,6 +1551,14 @@ type MasterSyncInput = Readonly<{
   keep: Readonly<Record<string, readonly string[]>>;
 }>;
 
+/** One harness in a sync, with the master list it syncs to. */
+type SyncContext = Readonly<{
+  harness: Harness;
+  master: MasterSyncInput;
+  masterNames: ReadonlySet<string>;
+  options: Readonly<EditOptions>;
+}>;
+
 /** What one step of a harness sync changed, and in which file. */
 type SyncStep = { path?: string; results: SyncTargetResult["results"] };
 
@@ -1573,17 +1585,20 @@ function excludedFrom(master: MasterSyncInput, name: string, id: string): boolea
   return excludes?.includes(id) === true;
 }
 
+function removeUserServer(sync: SyncContext, name: string): { path: string; removed: boolean } {
+  return removeFromConfig(writableConfig(sync.harness, "user", sync.options), name, sync.options);
+}
+
 function withdrawMasterServers(
-  harness: Harness,
+  sync: SyncContext,
   existing: ReadonlyMap<string, string>,
   withdrawn: ReadonlySet<string>,
-  options: Readonly<EditOptions>,
 ): SyncStep {
   const results: SyncTargetResult["results"] = [];
   let path: string | undefined;
   for (const name of existing.keys()) {
     if (!withdrawn.has(name)) continue;
-    const removed = removeConfigServer(harness, name, "user", options);
+    const removed = removeUserServer(sync, name);
     if (removed.removed) {
       path = removed.path;
       results.push({ name, action: "removed" });
@@ -1606,23 +1621,19 @@ function cannotHold(error: unknown): error is McpEnvError | McpLimitError | McpT
   );
 }
 
-function removeExtraServers(
-  harness: Harness,
-  existing: ReadonlyMap<string, string>,
-  masterNames: ReadonlySet<string>,
-  keep: Readonly<Record<string, readonly string[]>>,
-  options: Readonly<EditOptions>,
-): SyncStep {
-  const kept = (Object.hasOwn(keep, harness.id) ? keep[harness.id] : undefined) ?? [];
+function removeExtraServers(sync: SyncContext, existing: ReadonlyMap<string, string>): SyncStep {
+  const { keep } = sync.master;
+  const { id } = sync.harness;
+  const kept = (Object.hasOwn(keep, id) ? keep[id] : undefined) ?? [];
   const results: SyncTargetResult["results"] = [];
   let path: string | undefined;
   for (const name of existing.keys()) {
-    if (masterNames.has(name)) continue;
+    if (sync.masterNames.has(name)) continue;
     if (kept.includes(name)) {
       results.push({ name, action: "kept" });
       continue;
     }
-    const removed = removeConfigServer(harness, name, "user", options);
+    const removed = removeUserServer(sync, name);
     if (removed.removed) {
       path = removed.path;
       results.push({ name, action: "removed" });
@@ -1632,23 +1643,22 @@ function removeExtraServers(
 }
 
 function writeMasterServers(
-  harness: Harness,
+  sync: SyncContext,
   servers: readonly McpServerConfig[],
   existing: ReadonlyMap<string, string>,
-  options: Readonly<EditOptions>,
 ): SyncStep {
   const results: SyncTargetResult["results"] = [];
   let path: string | undefined;
   if (servers.length === 0) return { results };
-  const { dialect } = writableConfig(harness, "user", options).entry;
+  const config = writableConfig(sync.harness, "user", sync.options);
   for (const server of servers) {
     try {
-      const resolved = shapeForDialect(server, dialect);
+      const resolved = shapeForDialect(server, config.entry.dialect);
       if (existing.get(server.name) === canonical(resolved)) {
         results.push({ name: server.name, action: "unchanged" });
         continue;
       }
-      const written = writeShapedServer(harness, resolved, "user", options);
+      const written = writeShapedServer(config, resolved, sync.options);
       path = written.path;
       results.push({ name: server.name, action: written.replaced ? "replaced" : "added" });
     } catch (error) {
@@ -1666,28 +1676,20 @@ function writeMasterServers(
  * Removals run first, so a harness with a capped list (OpenBot holds 32) has room for the master
  * servers before they arrive. The report still lists the writes first.
  *
- * @param harness - Target harness with a readable user-scope config.
- * @param master - Master list to sync from.
+ * @param sync - Target harness with a readable user-scope config, and the master list.
  * @param existing - Servers the harness config holds now, by name.
- * @param masterNames - Every server name on the master list.
- * @param options - Path-resolution overrides.
  * @returns {SyncStep[]} The outcome of each step, in report order.
  */
-function syncMasterServers(
-  harness: Harness,
-  master: MasterSyncInput,
-  existing: ReadonlyMap<string, string>,
-  masterNames: ReadonlySet<string>,
-  options: Readonly<EditOptions>,
-): SyncStep[] {
+function syncMasterServers(sync: SyncContext, existing: ReadonlyMap<string, string>): SyncStep[] {
+  const { harness, master } = sync;
   const allowed = master.servers.filter((server) => !excludedFrom(master, server.name, harness.id));
   const allowedNames = new Set(allowed.map((server) => server.name));
-  const withdrawn = new Set([...masterNames].filter((name) => !allowedNames.has(name)));
-  const removals = [withdrawMasterServers(harness, existing, withdrawn, options)];
+  const withdrawn = new Set([...sync.masterNames].filter((name) => !allowedNames.has(name)));
+  const removals = [withdrawMasterServers(sync, existing, withdrawn)];
   if (!master.excludes.includes(harness.id)) {
-    removals.push(removeExtraServers(harness, existing, masterNames, master.keep, options));
+    removals.push(removeExtraServers(sync, existing));
   }
-  return [writeMasterServers(harness, allowed, existing, options), ...removals];
+  return [writeMasterServers(sync, allowed, existing), ...removals];
 }
 
 /**
@@ -1752,24 +1754,23 @@ function mergedUserConfigs(
 /**
  * Empties a merged sibling file of what sync owns, since the harness would still load it.
  *
- * @param config - The sibling file.
- * @param listing - Its current listing.
+ * @param sync - Target harness and the master list.
+ * @param sibling - The sibling file and its current listing.
  * @param own - Why a server stays: named in `keep`, or the harness is excluded.
- * @param options - Path overrides and the dry run of a check.
  * @returns {SyncStep} Rows for this file, each carrying its path.
  */
 function clearMergedConfig(
-  config: Readonly<{ entry: McpConfigFile; path: string }>,
-  listing: McpConfigListing | undefined,
+  sync: SyncContext,
+  sibling: Readonly<{ config: ConfigFile; listing: McpConfigListing | undefined }>,
   own: (name: string) => "keep" | "excluded" | "skipped" | undefined,
-  options: Readonly<EditOptions>,
 ): SyncStep {
+  const { config, listing } = sibling;
   const results: SyncTargetResult["results"] = [];
   for (const { name } of listing?.servers ?? []) {
     const reason = own(name);
     if (reason === "keep") {
       results.push({ name, action: "kept", path: config.path });
-    } else if (reason === undefined && removeFromConfig(config, name, options).removed) {
+    } else if (reason === undefined && removeFromConfig(config, name, sync.options).removed) {
       results.push({ name, action: "removed", path: config.path });
     }
   }
@@ -1779,18 +1780,16 @@ function clearMergedConfig(
 /**
  * Why a sibling-file server stays: named in `keep`, an excluded harness, or a skipped write.
  *
- * @param id - Target harness id.
- * @param master - Master list to sync from.
- * @param masterNames - Every server name on the master list.
+ * @param sync - Target harness and the master list.
  * @param skipped - Master servers the target could not take, left where they work.
  * @returns {(name: string) => "keep" | "excluded" | "skipped" | undefined} Why, or undefined.
  */
 function ownServer(
-  id: string,
-  master: MasterSyncInput,
-  masterNames: ReadonlySet<string>,
+  sync: SyncContext,
   skipped: ReadonlySet<string>,
 ): (name: string) => "keep" | "excluded" | "skipped" | undefined {
+  const { master, masterNames } = sync;
+  const { id } = sync.harness;
   return (name) => {
     if (skipped.has(name)) return "skipped";
     if (masterNames.has(name)) return undefined;
@@ -1799,12 +1798,8 @@ function ownServer(
   };
 }
 
-function syncMcpTarget(
-  harness: Harness,
-  master: MasterSyncInput,
-  masterNames: ReadonlySet<string>,
-  options: Readonly<EditOptions>,
-): SyncTargetResult {
+function syncMcpTarget(sync: SyncContext): SyncTargetResult {
+  const { harness, master, options } = sync;
   const hasUserConfig = harness.mcpConfigs.some((candidate) => candidate.scope === "user");
   if (!hasUserConfig) {
     return { id: harness.id, skipped: "no user-scope MCP config", results: [] };
@@ -1820,15 +1815,17 @@ function syncMcpTarget(
   ]);
   if (blocked) return { id: harness.id, ...blocked, results: [] };
 
-  const steps = syncMasterServers(harness, master, existingServers(listing), masterNames, options);
+  const steps = syncMasterServers(sync, existingServers(listing));
   const skipped = new Set(
     steps.flatMap(({ results }) =>
       results.filter((r) => r.action === "skipped").map((r) => r.name),
     ),
   );
-  const own = ownServer(harness.id, master, masterNames, skipped);
+  const own = ownServer(sync, skipped);
   for (const config of merged) {
-    steps.push(clearMergedConfig(config, listingAt(userListings, config.path), own, options));
+    steps.push(
+      clearMergedConfig(sync, { config, listing: listingAt(userListings, config.path) }, own),
+    );
   }
   const path = steps.findLast((step) => step.path !== undefined)?.path ?? listing?.path;
   return {
@@ -1863,6 +1860,8 @@ export function syncMcpServers(
     source: master.path,
     check,
     servers: master.servers.map((server) => server.name),
-    targets: harnesses.map((harness) => syncMcpTarget(harness, master, masterNames, edits)),
+    targets: harnesses.map((harness) =>
+      syncMcpTarget({ harness, master, masterNames, options: edits }),
+    ),
   };
 }

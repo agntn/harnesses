@@ -323,15 +323,14 @@ function runSelections(options: RunInvocationOptions): RunSelections {
 type RunSelections = Pick<RunOutcome, "model" | "effort" | "extensions" | "resume" | "sessionId">;
 
 function completedRun(
-  harness: Harness,
+  run: Readonly<{ id: HarnessId; templateArgs: readonly string[] }>,
   result: InvokeResult,
   options: RunInvocationOptions,
-  templateArgs: readonly string[],
 ): ToolResult<RunOutcome> {
   const contentOutcome: Omit<RunOutcome, "stdout" | "stderr"> = {
-    id: harness.id,
+    id: run.id,
     command: result.command,
-    args: [...templateArgs],
+    args: [...run.templateArgs],
     ...runSelections(options),
     structured: options.structured,
     tools: options.tools,
@@ -621,15 +620,15 @@ export async function listHarnessModels(
     ...model,
     selector: harness.modelSelector(model),
   }));
-  return completedListing(harness.id, result, models, options.search);
+  return completedListing(result, models, { id: harness.id, search: options.search });
 }
 
 function completedListing(
-  id: HarnessId,
   result: InvokeResult,
   models: readonly Readonly<ListedModel>[],
-  search: string | undefined,
+  listing: Readonly<{ id: HarnessId; search: string | undefined }>,
 ): ToolResult<ModelsOutcome> {
+  const { id, search } = listing;
   const contentOutcome: Omit<ModelsOutcome, "stderr"> = {
     id,
     command: result.command,
@@ -783,7 +782,7 @@ export async function runHarness(
     return { content: text(details), details, isError: true };
   }
 
-  return completedRun(harness, result, invocationOptions, template.args);
+  return completedRun({ id: harness.id, templateArgs: template.args }, result, invocationOptions);
 }
 
 /** MCP server listings for one harness or all of them. */
@@ -1046,7 +1045,7 @@ export function mcpAdd(
   scope: "user" | "project" = "user",
 ): ToolResult<McpMutation | RunFailure> {
   return mcpMutate(id, (harness) => {
-    const { path, replaced } = addMcpServer(harness, toMcpServerConfig(params), scope);
+    const { path, replaced } = addMcpServer(harness, toMcpServerConfig(params), { scope });
     return { path, action: replaced ? "replaced" : "added" };
   });
 }
@@ -1065,7 +1064,7 @@ export function mcpRemove(
   scope: "user" | "project" = "user",
 ): ToolResult<McpMutation | RunFailure> {
   return mcpMutate(id, (harness) => {
-    const { path, removed } = removeMcpServer(harness, name, scope);
+    const { path, removed } = removeMcpServer(harness, name, { scope });
     return { path, action: removed ? "removed" : "noop" };
   });
 }
