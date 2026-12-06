@@ -2492,6 +2492,28 @@ memory:`,
     });
   });
 
+  it("reads years below 100 as written, the way PyYAML does", () => {
+    expect(parseYamlConfig("a: 0001-01-01\nb: 0099-12-31 1:02:03\n")).toEqual({
+      a: new Date("0001-01-01T00:00:00Z"),
+      b: new Date("0099-12-31T01:02:03Z"),
+    });
+  });
+
+  it("leaves an empty mcp_servers map behind after removing the last server it added", () => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, "model: x\n");
+    const hermes = getHarness("hermes");
+
+    addMcpServer(
+      hermes,
+      { name: "x", transport: "http", url: "https://example.com/mcp" },
+      linux(dirs),
+    );
+    removeMcpServer(hermes, "x", linux(dirs));
+
+    expect(readFileSync(path, "utf8")).toBe("model: x\nmcp_servers: {}\n");
+  });
+
   it("keeps the YAML 1.1 spelling of every field a replace leaves alone", () => {
     const dirs = fixtureDirs();
     const kept =

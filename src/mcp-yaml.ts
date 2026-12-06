@@ -99,7 +99,7 @@ const TIMESTAMP_PARTS =
   /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:[Tt]|[ \t]+)([0-9]{1,2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]*))?(?:[ \t]*(Z|([-+])([0-9]{1,2})(?::([0-9]{2}))?))?)?$/u;
 
 /**
- * Reads a YAML timestamp the way PyYAML does, one without a zone as UTC.
+ * Reads a YAML timestamp the way PyYAML does, one without a zone as UTC, years below 100 too.
  *
  * @param text - Timestamp as written.
  * @returns {Date} The instant, invalid when the text isn't one.
@@ -109,15 +109,15 @@ function utcDate(text: string): Date {
   if (!parts) return new Date(Number.NaN);
   const [, year, month, day, hour, minute, second, fraction, , sign, zoneHour, zoneMinute] =
     parts.map((part) => part ?? "");
-  const local = Date.UTC(
-    Number(year),
-    Number(month) - 1,
-    Number(day),
+  const date = new Date(0);
+  date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+  date.setUTCHours(
     Number(hour),
     Number(minute),
     Number(second),
     Number((fraction ?? "").slice(0, 3).padEnd(3, "0")),
   );
+  const local = date.getTime();
   const offset = (Number(zoneHour) * 60 + Number(zoneMinute)) * 60_000;
   return new Date(sign === "-" ? local + offset : local - offset);
 }
