@@ -1,4 +1,25 @@
 import { Harness } from "../harness.ts";
+import type { AvailableModel } from "../types.ts";
+
+/**
+ * Splits each `opencode models` or `kilo models` row at its first slash.
+ *
+ * @param stdout - Native model-listing output.
+ * @param harness - Harness name for the error message.
+ * @returns {AvailableModel[]} The listed models.
+ */
+export function parseOpenCodeModels(stdout: string, harness: string): AvailableModel[] {
+  return stdout
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const slash = line.indexOf("/");
+      if (slash < 1 || slash === line.length - 1 || /\s/.test(line))
+        throw new Error(`Unexpected ${harness} model-list row: ${JSON.stringify(line)}`);
+      return { provider: line.slice(0, slash), id: line.slice(slash + 1) };
+    });
+}
 
 export default class OpenCode extends Harness {
   readonly id = "opencode";
@@ -126,9 +147,12 @@ export default class OpenCode extends Harness {
     args: ["run", "{prompt}"],
     jsonArgs: ["run", "--format", "json", "{prompt}"],
     modelArgs: ["--model", "{model}"],
-    modelHint:
-      "Pass model as provider/model with an optional #variant, the ids `opencode models` prints.",
     level: "official",
+  };
+  override readonly modelListing: Harness["modelListing"] = {
+    args: ["models"],
+    level: "official",
+    note: "Prints provider/model per line for providers with credentials, plus OpenCode's free models. A run takes an optional #variant after the id.",
   };
   override readonly mcpConfigs: Harness["mcpConfigs"] = [
     {
@@ -162,4 +186,8 @@ export default class OpenCode extends Harness {
     envVars: ["OPENCODE", "OPENCODE_SESSION_ID"],
     projectMarkers: [".opencode", "opencode.jsonc", "opencode.json"],
   };
+
+  protected override parseModelListingOutput(stdout: string): AvailableModel[] {
+    return parseOpenCodeModels(stdout, "OpenCode");
+  }
 }

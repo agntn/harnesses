@@ -3,8 +3,9 @@ import { getAllHarnesses, getHarness, registerHarness } from "../src/index.ts";
 import Antigravity, { parseAntigravityModels } from "../src/harnesses/antigravity.ts";
 import Codex, { parseCodexModels } from "../src/harnesses/codex.ts";
 import Grok, { parseGrokModels } from "../src/harnesses/grok.ts";
-import Kilo, { parseKiloModels } from "../src/harnesses/kilo.ts";
+import Kilo from "../src/harnesses/kilo.ts";
 import Omp, { parseOmpModels } from "../src/harnesses/omp.ts";
+import OpenCode, { parseOpenCodeModels } from "../src/harnesses/opencode.ts";
 import Pi, { parsePiModelTable } from "../src/harnesses/pi.ts";
 import PrimeAgent from "../src/harnesses/prime-agent.ts";
 import { harnessInfo, listHarnessModels, runHarness } from "../src/tool-operations.ts";
@@ -17,6 +18,11 @@ xai           grok-4.3             1M       30K      yes       no
 /** Two verbatim `kilo models` rows from Kilo 7.4.15, each with a slash inside the model id. */
 const KILO_MODELS_OUTPUT = `kilo/~anthropic/claude-opus-latest
 kilo/kilo-auto/free
+`;
+
+/** Verbatim `opencode models` rows from OpenCode 2.4.2, one with a slash inside the id. */
+const OPENCODE_MODELS_OUTPUT = `opencode/big-pickle
+tokenrouter/z-ai/glm-5.3-free
 `;
 
 // Verbatim `grok models` output from grok 1.0.41.
@@ -96,6 +102,14 @@ class FakeKilo extends Kilo {
   override readonly binaries = ["node"];
   override readonly modelListing: Kilo["modelListing"] = {
     args: ["-e", `process.stdout.write(${JSON.stringify(KILO_MODELS_OUTPUT)})`],
+    level: "inferred",
+  };
+}
+
+class FakeOpenCode extends OpenCode {
+  override readonly binaries = ["node"];
+  override readonly modelListing: OpenCode["modelListing"] = {
+    args: ["-e", `process.stdout.write(${JSON.stringify(OPENCODE_MODELS_OUTPUT)})`],
     level: "inferred",
   };
 }
@@ -302,7 +316,7 @@ describe("model listing", () => {
 
   it("splits a Kilo model at the first slash and keeps the rest as the id", () => {
     const kilo = getHarness("kilo");
-    const models = parseKiloModels(KILO_MODELS_OUTPUT);
+    const models = parseOpenCodeModels(KILO_MODELS_OUTPUT, "Kilo");
 
     expect(models).toEqual([
       { provider: "kilo", id: "~anthropic/claude-opus-latest" },
@@ -311,7 +325,28 @@ describe("model listing", () => {
     expect(models.map((model) => kilo.modelSelector(model))).toEqual(
       KILO_MODELS_OUTPUT.trim().split("\n"),
     );
-    expect(parseKiloModels("")).toEqual([]);
+    expect(parseOpenCodeModels("", "Kilo")).toEqual([]);
+  });
+
+  it("lists OpenCode models with the search matched locally", async () => {
+    expect(getHarness("opencode").buildModelListInvocation("glm")).toEqual({
+      command: "opencode",
+      args: ["models"],
+    });
+
+    registerHarness(FakeOpenCode);
+    const result = await listHarnessModels("opencode", { search: "GLM" }).finally(() =>
+      registerHarness(OpenCode),
+    );
+
+    expect(result.isError).toBeUndefined();
+    expect("models" in result.details ? result.details.models : []).toEqual([
+      {
+        provider: "tokenrouter",
+        id: "z-ai/glm-5.3-free",
+        selector: "tokenrouter/z-ai/glm-5.3-free",
+      },
+    ]);
   });
 
   it("hands each listed model the selector harnesses_run takes as model", async () => {
@@ -334,10 +369,13 @@ describe("model listing", () => {
   });
 
   it("rejects Kilo output it does not recognize", () => {
-    expect(() => parseKiloModels("Error: Provider not found: x\n")).toThrow(
+    expect(() => parseOpenCodeModels("Error: Provider not found: x\n", "Kilo")).toThrow(
       "Unexpected Kilo model-list row",
     );
-    expect(() => parseKiloModels("kilo/\n")).toThrow("Unexpected Kilo model-list row");
+    expect(() => parseOpenCodeModels("kilo/\n", "Kilo")).toThrow("Unexpected Kilo model-list row");
+    expect(() => parseOpenCodeModels("Usage: opencode models\n", "OpenCode")).toThrow(
+      "Unexpected OpenCode model-list row",
+    );
   });
 
   it("rejects listing models for an unsupported harness", async () => {
