@@ -124,6 +124,11 @@ export default class Hermes extends Harness {
     level: "official",
     note: "Gateway hooks, a HOOK.yaml and a handler.py each. Shell hooks live in config.yaml.",
   });
+  override readonly mcpConfigs: Harness["mcpConfigs"] = inHome("config.yaml", {
+    scope: "user",
+    level: "official",
+    note: "Servers sit under mcp_servers. An edit keeps every other line, comments too, and quotes a string PyYAML would misread, like no. A file that would not print back unchanged is left alone.",
+  }).map((entry) => ({ ...entry, format: "yaml", key: ["mcp_servers"], dialect: "hermes" }));
   readonly invocation: Harness["invocation"] = {
     args: ["--oneshot={prompt}", "--ignore-rules"],
     jsonArgs: [

@@ -16,6 +16,7 @@ import {
   getHarness,
   listMcpServers,
   McpEnvError,
+  McpLimitError,
   McpTransportError,
   registerHarness,
   removeMcpServer,
@@ -2266,5 +2267,287 @@ headers = { "X-Client" = "vibe" }
     const second = syncMcpServers([getHarness("vibe")], dirs);
     expect(second.targets[0]?.results.map((row) => row.action)).toEqual(["unchanged", "skipped"]);
     expect(readFileSync(path, "utf8")).toBe(written);
+  });
+});
+
+describe("Hermes config.yaml", () => {
+  const HERMES_CONFIG = `# my hermes
+model:
+  default: openrouter/free # keep
+toolsets:
+- web
+- terminal
+mcp_servers:
+  # the docs server
+  docs:
+    url: https://example.com/mcp
+    headers:
+      Authorization: Bearer abc
+    tools:
+      include:
+      - search
+    timeout: 30
+  old:
+    command: npx
+    args:
+    - -y
+    - old-mcp
+    enabled: no
+  events:
+    url: https://example.com/sse
+    transport: sse
+    disabled: true
+memory:
+  provider: none
+`;
+
+  function hermesConfig(homeDir: string, body: string): string {
+    const path = join(homeDir, ".hermes", "config.yaml");
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, body);
+    return path;
+  }
+
+  const linux = (dirs: Readonly<{ homeDir: string; projectRoot: string }>) => ({
+    ...dirs,
+    platform: "linux" as const,
+  });
+
+  it("reads mcp_servers the way Hermes does, YAML 1.1 switches and legacy disabled included", () => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, HERMES_CONFIG);
+
+    const [listing] = listMcpServers(getHarness("hermes"), linux(dirs));
+
+    expect(listing).toMatchObject({ path, format: "yaml", scope: "user", exists: true });
+    expect(listing?.servers).toEqual([
+      {
+        name: "docs",
+        transport: "http",
+        url: "https://example.com/mcp",
+        headers: { Authorization: "Bearer abc" },
+      },
+      { name: "old", transport: "stdio", command: "npx", args: ["-y", "old-mcp"], enabled: false },
+      { name: "events", transport: "sse", url: "https://example.com/sse", enabled: false },
+    ]);
+  });
+
+  it("adds a server below the others, quotes what PyYAML would misread, and removes it byte for byte", () => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, HERMES_CONFIG);
+    const hermes = getHarness("hermes");
+    chmodSync(path, 0o660);
+
+    const added = addMcpServer(
+      hermes,
+      {
+        name: "probe",
+        transport: "stdio",
+        command: "node",
+        args: ["srv.mjs", "no", "1:20", "="],
+        env: { DEBUG: "off" },
+      },
+      linux(dirs),
+    );
+
+    expect(added).toEqual({ path, replaced: false });
+    expect(readFileSync(path, "utf8")).toBe(
+      HERMES_CONFIG.replace(
+        "memory:",
+        `  probe:
+    command: node
+    args:
+    - srv.mjs
+    - "no"
+    - "1:20"
+    - "="
+    env:
+      DEBUG: "off"
+memory:`,
+      ),
+    );
+    expect(statSync(path).mode & 0o777).toBe(0o660);
+    expect(listMcpServers(hermes, linux(dirs))[0]?.servers.at(-1)).toEqual({
+      name: "probe",
+      transport: "stdio",
+      command: "node",
+      args: ["srv.mjs", "no", "1:20", "="],
+      env: { DEBUG: "off" },
+    });
+
+    expect(removeMcpServer(hermes, "probe", linux(dirs))).toEqual({ path, removed: true });
+    expect(readFileSync(path, "utf8")).toBe(HERMES_CONFIG);
+    expect(removeMcpServer(hermes, "probe", linux(dirs)).removed).toBe(false);
+  });
+
+  it("quotes tabs and non-ASCII so PyYAML reads them back", () => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, "");
+
+    addMcpServer(
+      getHarness("hermes"),
+      {
+        name: "probe",
+        transport: "stdio",
+        command: "srv",
+        args: ["a\tb", "é", " lead", "x\u0000y"],
+      },
+      linux(dirs),
+    );
+
+    expect(readFileSync(path, "utf8")).toBe(
+      'mcp_servers:\n  probe:\n    command: srv\n    args:\n    - "a\\tb"\n    - "é"\n    - " lead"\n    - "x\\0y"\n',
+    );
+  });
+
+  it.each(["\u007F", "a\u0085b", "\u009F", " \u2028", "\uFFFE"])(
+    "refuses %j, which PyYAML would refuse or rewrite, and sync skips it",
+    (value) => {
+      const dirs = fixtureDirs();
+      vi.stubEnv("XDG_CONFIG_HOME", undefined);
+      const path = hermesConfig(dirs.homeDir, HERMES_CONFIG);
+      const hermes = getHarness("hermes");
+      const master = join(dirs.homeDir, ".config", "agntn", "mcp.jsonc");
+      mkdirSync(dirname(master), { recursive: true });
+      writeFileSync(
+        master,
+        JSON.stringify({ mcpServers: { bad: { command: "n", args: [value] } } }),
+      );
+
+      expect(() =>
+        addMcpServer(
+          hermes,
+          { name: "bad", transport: "stdio", command: "n", env: { K: value } },
+          linux(dirs),
+        ),
+      ).toThrow(McpLimitError);
+      expect(
+        syncMcpServers([hermes], { ...linux(dirs), check: true }).targets[0]?.results[0],
+      ).toEqual({
+        name: "bad",
+        action: "skipped",
+        reason: expect.stringContaining("Hermes can't read") as string,
+      });
+      expect(readFileSync(path, "utf8")).toBe(HERMES_CONFIG);
+    },
+  );
+
+  it("keeps the tool filter and timeout Hermes added while the transport stays", () => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, HERMES_CONFIG);
+    const hermes = getHarness("hermes");
+
+    addMcpServer(
+      hermes,
+      { name: "docs", transport: "http", url: "https://example.com/v2/mcp" },
+      linux(dirs),
+    );
+    expect(readFileSync(path, "utf8")).toContain(
+      "  docs:\n    url: https://example.com/v2/mcp\n    tools:\n      include:\n      - search\n    timeout: 30\n",
+    );
+
+    addMcpServer(hermes, { name: "docs", transport: "stdio", command: "docs-mcp" }, linux(dirs));
+    expect(readFileSync(path, "utf8")).toContain("  docs:\n    command: docs-mcp\n  old:\n");
+  });
+
+  it.each([
+    ["an empty file", "", ""],
+    ["an empty map", "mcp_servers: {}\n", ""],
+    ["a key with no value", "mcp_servers:\n", ""],
+    ["indented lists", "toolsets:\n  - web\n", "toolsets:\n  - web\n"],
+  ])("writes sse as transport: sse into %s, in block style", (_, body, kept) => {
+    const dirs = fixtureDirs();
+    const path = hermesConfig(dirs.homeDir, body);
+
+    addMcpServer(
+      getHarness("hermes"),
+      {
+        name: "events",
+        transport: "sse",
+        url: "https://example.com/sse",
+        headers: { "X-Tag": "a", "X-Off": "no" },
+        enabled: false,
+      },
+      linux(dirs),
+    );
+
+    expect(readFileSync(path, "utf8")).toBe(
+      `${kept}mcp_servers:\n  events:\n    url: https://example.com/sse\n    headers:\n      X-Tag: a\n      X-Off: "no"\n    transport: sse\n    enabled: false\n`,
+    );
+  });
+
+  it.each([
+    ["Off", false],
+    ["YES", true],
+    [0, false],
+    ["later", true],
+  ])("reads enabled: %s the way Hermes does", (value, enabled) => {
+    const dirs = fixtureDirs();
+    hermesConfig(dirs.homeDir, `mcp_servers:\n  x:\n    command: n\n    enabled: ${value}\n`);
+
+    expect(listMcpServers(getHarness("hermes"), linux(dirs))[0]?.servers).toEqual([
+      { name: "x", transport: "stdio", command: "n", enabled },
+    ]);
+  });
+
+  it("leaves a file alone when the YAML printer would reflow it", () => {
+    const dirs = fixtureDirs();
+    vi.stubEnv("XDG_CONFIG_HOME", undefined);
+    const body = "mcp_servers:\n  docs:   { url: https://example.com/mcp }\n";
+    const path = hermesConfig(dirs.homeDir, body);
+    const hermes = getHarness("hermes");
+    const master = join(dirs.homeDir, ".config", "agntn", "mcp.jsonc");
+    mkdirSync(dirname(master), { recursive: true });
+    writeFileSync(master, JSON.stringify({ mcpServers: { probe: { command: "node" } } }));
+
+    expect(() =>
+      addMcpServer(hermes, { name: "probe", transport: "stdio", command: "node" }, linux(dirs)),
+    ).toThrow(/would reflow it/);
+    expect(syncMcpServers([hermes], { ...linux(dirs), check: true }).targets[0]).toEqual({
+      id: "hermes",
+      path,
+      skipped: expect.stringContaining("would reflow it") as string,
+      results: [],
+    });
+    expect(readFileSync(path, "utf8")).toBe(body);
+  });
+
+  it("syncs into the commented config, check first, and is idempotent", () => {
+    const dirs = fixtureDirs();
+    vi.stubEnv("XDG_CONFIG_HOME", undefined);
+    const master = join(dirs.homeDir, ".config", "agntn", "mcp.jsonc");
+    mkdirSync(dirname(master), { recursive: true });
+    writeFileSync(
+      master,
+      JSON.stringify({
+        mcpServers: {
+          docs: { url: "https://example.com/mcp", headers: { Authorization: "Bearer abc" } },
+          probe: { command: "node", args: ["srv.mjs"] },
+        },
+      }),
+    );
+    const path = hermesConfig(dirs.homeDir, HERMES_CONFIG);
+    const hermes = [getHarness("hermes")];
+
+    const check = syncMcpServers(hermes, { ...linux(dirs), check: true });
+    expect(readFileSync(path, "utf8")).toBe(HERMES_CONFIG);
+    const first = syncMcpServers(hermes, linux(dirs));
+
+    expect(first.targets[0]?.results).toEqual([
+      { name: "docs", action: "unchanged" },
+      { name: "probe", action: "added" },
+      { name: "old", action: "removed" },
+      { name: "events", action: "removed" },
+    ]);
+    expect(check.targets[0]?.results).toEqual(first.targets[0]?.results);
+    expect(readFileSync(path, "utf8")).toBe(
+      HERMES_CONFIG.replace(
+        /  old:[\s\S]*memory:/u,
+        "  probe:\n    command: node\n    args:\n    - srv.mjs\nmemory:",
+      ),
+    );
+
+    const second = syncMcpServers(hermes, linux(dirs));
+    expect(second.targets[0]?.results.map((row) => row.action)).toEqual(["unchanged", "unchanged"]);
   });
 });

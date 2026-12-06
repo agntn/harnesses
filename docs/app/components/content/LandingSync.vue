@@ -38,7 +38,7 @@ const active = computed(() => targets.find((target) => target.id === props.sampl
 const effect = computed(() => {
   const target = active.value;
   if (!target) return "no user MCP config mapped, sync skips it";
-  if (target.format === "toml" || target.format === "jsonc") {
+  if (target.format === "toml" || target.format === "jsonc" || target.format === "yaml") {
     return `surgical ${target.format.toUpperCase()} edit, comments kept`;
   }
   return `JSON rewritten under ${target.key.join(".")}`;
