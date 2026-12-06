@@ -1,25 +1,6 @@
 import { Harness } from "../harness.ts";
 import type { AvailableModel } from "../types.ts";
-
-/**
- * Parses `kilo models`: one `provider/model` per line, where the model id
- * may hold slashes of its own (`kilo/~anthropic/claude-opus-latest`).
- *
- * @param stdout - Native model-listing output.
- * @returns {AvailableModel[]} The listed models, split at the first slash.
- */
-export function parseKiloModels(stdout: string): AvailableModel[] {
-  return stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const slash = line.indexOf("/");
-      if (slash < 1 || slash === line.length - 1 || /\s/.test(line))
-        throw new Error(`Unexpected Kilo model-list row: ${JSON.stringify(line)}`);
-      return { provider: line.slice(0, slash), id: line.slice(slash + 1) };
-    });
-}
+import { parseOpenCodeModels } from "./opencode.ts";
 
 export default class Kilo extends Harness {
   readonly id = "kilo";
@@ -196,6 +177,6 @@ export default class Kilo extends Harness {
   };
 
   protected override parseModelListingOutput(stdout: string): AvailableModel[] {
-    return parseKiloModels(stdout);
+    return parseOpenCodeModels(stdout, "Kilo");
   }
 }
