@@ -2,9 +2,9 @@
  * Normalized MCP server management across harness config dialects.
  *
  * Reads and writes work for every declared config file. JSON writes are a
- * parse/serialize round trip. TOML (codex, grok, vibe) and JSONC (kilo, opencode)
- * configs carry user comments that a round trip would destroy, so their
- * writes are surgical edits: only the target server's entry changes, the
+ * parse/serialize round trip. TOML (codex, grok, vibe), JSONC (kilo, opencode)
+ * and YAML (hermes) configs carry user comments that a round trip would destroy,
+ * so their writes are surgical edits: only the target server's entry changes, the
  * result is re-parsed and checked against the intended state before anything
  * is written, and every write lands atomically via a temp file rename. OpenBot
  * keeps its servers as rows of a SQLite table, which `mcp-sqlite.ts` edits
@@ -27,6 +27,7 @@ import {
   requireDatabase,
   upsertSqliteServer,
 } from "./mcp-sqlite.ts";
+import { editYamlServer, parseYamlConfig, yamlEditBlocker, yamlServerMap } from "./mcp-yaml.ts";
 import { agntnConfigDir } from "./resolve.ts";
 import type { EvidenceLevel, McpConfigFile, McpServerConfig, ResolveOptions } from "./types.ts";
 
@@ -270,6 +271,65 @@ function normalizeCodex(name: string, raw: Readonly<Record<string, unknown>>): M
   return compact({ ...normalizeStandard(name, raw), headers: asStringRecord(raw.http_headers) });
 }
 
+/** The words Hermes reads as a switch, the YAML 1.1 booleans and 0 and 1 among them. */
+const HERMES_SWITCH: Readonly<Record<string, boolean>> = {
+  true: true,
+  yes: true,
+  on: true,
+  "1": true,
+  false: false,
+  no: false,
+  off: false,
+  "0": false,
+};
+
+function hermesSwitch(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value !== 0;
+  if (typeof value !== "string") return undefined;
+  const word = value.trim().toLowerCase();
+  return Object.hasOwn(HERMES_SWITCH, word) ? HERMES_SWITCH[word] : undefined;
+}
+
+/**
+ * Off when `enabled` says no or a legacy `disabled` says yes, the way Hermes decides.
+ *
+ * @param raw - Raw Hermes server entry.
+ * @returns {boolean | undefined} The state, or undefined when the entry has neither key.
+ */
+function hermesEnabled(raw: Readonly<Record<string, unknown>>): boolean | undefined {
+  if (raw.enabled === undefined && raw.disabled === undefined) return undefined;
+  return hermesSwitch(raw.enabled) !== false && hermesSwitch(raw.disabled) !== true;
+}
+
+/**
+ * Stdio from `command`, HTTP from `url`, and `transport: sse` for the rest. No `type` key.
+ *
+ * @param name - Server name from the containing map.
+ * @param raw - Raw Hermes server entry.
+ * @returns {McpServerConfig} The normalized server entry.
+ */
+function normalizeHermes(name: string, raw: Readonly<Record<string, unknown>>): McpServerConfig {
+  const url = stringField(raw, "url");
+  if (url === undefined) {
+    return compact({
+      name,
+      transport: "stdio" as const,
+      command: stringField(raw, "command"),
+      args: asStringArray(raw.args),
+      env: asStringRecord(raw.env),
+      enabled: hermesEnabled(raw),
+    });
+  }
+  return compact({
+    name,
+    transport: raw.transport === "sse" ? ("sse" as const) : ("http" as const),
+    url,
+    headers: asStringRecord(raw.headers),
+    enabled: hermesEnabled(raw),
+  });
+}
+
 function normalizePrime(name: string, raw: Readonly<Record<string, unknown>>): McpServerConfig {
   return compact({ ...normalizeStandard(name, raw), env: primeEnv(raw.env) });
 }
@@ -335,6 +395,7 @@ function normalizeEntry(
   dialect: McpConfigFile["dialect"],
 ): McpServerConfig {
   if (dialect === "antigravity") return normalizeAntigravity(name, raw);
+  if (dialect === "hermes") return normalizeHermes(name, raw);
   if (dialect === "mastracode") return normalizeMastracode(name, raw);
   if (dialect === "opencode") return normalizeOpenCode(name, raw);
   if (dialect === "prime") return normalizePrime(name, raw);
@@ -367,6 +428,23 @@ function denormalizeOpenCode(server: McpServerConfig): Record<string, unknown> {
     type: "local",
     command: [server.command ?? "", ...(server.args ?? [])],
     environment: server.env,
+    enabled: server.enabled,
+  });
+}
+
+function denormalizeHermes(server: McpServerConfig): Record<string, unknown> {
+  if (server.url) {
+    return compact({
+      url: server.url,
+      headers: server.headers,
+      transport: server.transport === "sse" ? "sse" : undefined,
+      enabled: server.enabled,
+    });
+  }
+  return compact({
+    command: server.command,
+    args: server.args?.length ? server.args : undefined,
+    env: server.env,
     enabled: server.enabled,
   });
 }
@@ -512,6 +590,25 @@ const WITHOUT_SSE: Readonly<Partial<Record<McpConfigFile["dialect"], string>>> =
   vibe: "Mistral Vibe",
 };
 
+/** Left raw by the yaml printer, even quoted, and lost on the way into PyYAML. */
+const HERMES_UNREADABLE = /[\x7F-\x9F\u2028\u2029\uFFFE\uFFFF]/u;
+
+function requireHermesText(server: McpServerConfig): void {
+  const values = [
+    server.name,
+    server.command,
+    server.url,
+    ...(server.args ?? []),
+    ...Object.entries(server.env ?? {}).flat(),
+    ...Object.entries(server.headers ?? {}).flat(),
+  ];
+  if (values.some((value) => value !== undefined && HERMES_UNREADABLE.test(value))) {
+    throw new McpLimitError(
+      `${server.name}: Hermes can't read a DEL, C1 control or Unicode line separator back from config.yaml`,
+    );
+  }
+}
+
 /** Vibe rewrites any other name on load. */
 const VIBE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,254}[A-Za-z0-9])?$/;
 
@@ -544,6 +641,7 @@ function shapeForDialect(
   }
   if (dialect === "openbot") return openBotServer(shaped);
   if (dialect === "vibe") requireVibeName(shaped.name);
+  if (dialect === "hermes") requireHermesText(shaped);
   if (dialect !== "mastracode") return shaped;
   return compact({
     ...shaped,
@@ -564,26 +662,22 @@ function denormalizeEntry(
   dialect: McpConfigFile["dialect"],
 ): Record<string, unknown> {
   if (dialect === "antigravity") return denormalizeAntigravity(server);
+  if (dialect === "hermes") return denormalizeHermes(server);
   if (dialect === "mastracode") return denormalizeMastracode(server);
   if (dialect === "opencode") return denormalizeOpenCode(server);
   if (dialect === "prime") return denormalizePrime(server);
   return denormalizeStandard(server);
 }
 
-/** Entry fields the standard family reads or writes; Pi keeps the rest on a replace. */
-const STANDARD_FIELDS: ReadonlySet<string> = new Set([
-  "type",
-  "command",
-  "args",
-  "env",
-  "url",
-  "httpUrl",
-  "headers",
-  "enabled",
-]);
+/** Entry fields a dialect reads or writes; Pi and Hermes keep the rest on a replace. */
+const MANAGED_FIELDS: Readonly<Partial<Record<McpConfigFile["dialect"], readonly string[]>>> = {
+  pi: ["type", "command", "args", "env", "url", "httpUrl", "headers", "enabled"],
+  hermes: ["transport", "command", "args", "env", "url", "headers", "enabled", "disabled"],
+};
 
 /**
- * A Pi entry that keeps its transport keeps `exposure`, `description` and the other fields Pi adds.
+ * An entry that keeps its transport keeps the fields its harness added: Pi's `exposure`,
+ * Hermes's `tools`, `timeout` and `trust`.
  *
  * @param previous - Raw entry stored under the server name, if any.
  * @param server - Normalized server being written.
@@ -596,9 +690,10 @@ function replacementEntry(
   dialect: McpConfigFile["dialect"],
 ): Record<string, unknown> {
   const entry = denormalizeEntry(server, dialect);
-  if (dialect !== "pi" || !isObjectRecord(previous)) return entry;
-  if (normalizeStandard(server.name, previous).transport !== server.transport) return entry;
-  const kept = Object.entries(previous).filter(([key]) => !STANDARD_FIELDS.has(key));
+  const managed = MANAGED_FIELDS[dialect];
+  if (!managed || !isObjectRecord(previous)) return entry;
+  if (normalizeEntry(server.name, previous, dialect).transport !== server.transport) return entry;
+  const kept = Object.entries(previous).filter(([key]) => !managed.includes(key));
   return { ...entry, ...Object.fromEntries(kept) };
 }
 
@@ -641,6 +736,7 @@ function withRoot(raw: string): string {
 
 function parseConfig(raw: string, kind: McpConfigFile["format"]): unknown {
   if (kind === "toml") return parseToml(raw);
+  if (kind === "yaml") return parseYamlConfig(raw);
   return kind === "jsonc" ? parseJsoncObject(raw) : (JSON.parse(raw) as unknown);
 }
 
@@ -1230,9 +1326,58 @@ function editJsoncServer(
 }
 
 /**
+ * Sets or deletes one server in a YAML config through its parsed document, so
+ * everything else, comments included, keeps its bytes.
+ *
+ * @param config - Declared config file and its path.
+ * @param target - Server name and its new raw entry, `undefined` to delete it.
+ * @param options - Path overrides and the dry run of a check.
+ * @returns {boolean} Whether the server was there before the edit.
+ */
+function editYamlConfig(
+  config: ConfigFile,
+  target: Readonly<{ name: string; value: ((previous: unknown) => unknown) | undefined }>,
+  options: Readonly<EditOptions>,
+): boolean {
+  const { entry, path } = config;
+  const before = readConfig(path, options) ?? "";
+  const where = { path, key: entry.key };
+  const beforeMap = yamlServerMap(before, where);
+  const existed = Object.hasOwn(beforeMap, target.name);
+  if (!existed && target.value === undefined) return false;
+  const value = target.value?.(beforeMap[target.name]);
+  const after = editYamlServer(before, {
+    ...where,
+    name: target.name,
+    entry: isObjectRecord(value) ? value : undefined,
+  });
+  const edited = { label: "YAML", read: () => yamlServerMap(after, where) };
+  assertServerEdit(beforeMap, edited, { name: target.name, shouldExist: value !== undefined });
+  writeConfig(path, after, options);
+  return existed;
+}
+
+/**
+ * Routes a JSONC or YAML edit to its surgical editor.
+ *
+ * @param config - Declared config file and its path.
+ * @param target - Server name and its new raw entry, `undefined` to delete it.
+ * @param options - Path overrides and the dry run of a check.
+ * @returns {boolean} Whether the server was there before the edit.
+ */
+function editTextConfig(
+  config: ConfigFile,
+  target: Readonly<{ name: string; value: ((previous: unknown) => unknown) | undefined }>,
+  options: Readonly<EditOptions>,
+): boolean {
+  const edit = config.entry.format === "yaml" ? editYamlConfig : editJsoncServer;
+  return edit(config, target, options);
+}
+
+/**
  * Adds (or replaces) one MCP server in a harness's config. The rest of the
  * file is preserved: JSON through a parse/serialize round trip (formatting
- * normalizes to two-space indentation), TOML and JSONC through a surgical edit.
+ * normalizes to two-space indentation), TOML, JSONC and YAML through a surgical edit.
  *
  * @param harness - Target harness.
  * @param server - Normalized server configuration to write.
@@ -1275,12 +1420,9 @@ function writeShapedServer(
     return { path, replaced: addTomlServer(config, resolved, options) };
   }
 
-  if (entry.format === "jsonc") {
+  if (entry.format === "jsonc" || entry.format === "yaml") {
     const value = (previous: unknown) => replacementEntry(previous, resolved, entry.dialect);
-    return {
-      path,
-      replaced: editJsoncServer(config, { name: resolved.name, value }, options),
-    };
+    return { path, replaced: editTextConfig(config, { name: resolved.name, value }, options) };
   }
 
   const root = JSON.parse(readConfig(path, options) ?? "{}") as Record<string, unknown>;
@@ -1333,8 +1475,8 @@ function removeFromConfig(
     return { path, removed: removeTomlServer(config, name, options) };
   }
 
-  if (entry.format === "jsonc") {
-    return { path, removed: editJsoncServer(config, { name, value: undefined }, options) };
+  if (entry.format === "jsonc" || entry.format === "yaml") {
+    return { path, removed: editTextConfig(config, { name, value: undefined }, options) };
   }
 
   const raw = readConfig(path, options);
@@ -1704,11 +1846,14 @@ function syncMasterServers(sync: SyncContext, existing: ReadonlyMap<string, stri
  * @returns {string | undefined} The reason to skip the harness, or undefined.
  */
 function unwritableReason(
-  listing: Readonly<Pick<McpConfigListing, "error" | "exists" | "format">>,
+  listing: Readonly<Pick<McpConfigListing, "error" | "exists" | "format" | "path">>,
 ): string | undefined {
   if (listing.error) return `existing config is unreadable: ${listing.error}`;
   if (listing.format === "sqlite" && !listing.exists) {
     return "no database yet: the app creates it on its first start";
+  }
+  if (listing.format === "yaml" && listing.exists) {
+    return yamlEditBlocker(readIfExists(listing.path) ?? "");
   }
   return undefined;
 }

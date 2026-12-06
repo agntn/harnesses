@@ -249,8 +249,8 @@ export interface McpServerConfig {
 
 /** How one harness config file stores its MCP servers. */
 export interface McpConfigFile extends PathCandidate {
-  /** `jsonc` takes comments and trailing commas, and its edits keep them. */
-  format: "json" | "jsonc" | "toml" | "sqlite";
+  /** `jsonc`, `toml` and `yaml` edits keep the comments; `jsonc` takes trailing commas. */
+  format: "json" | "jsonc" | "toml" | "yaml" | "sqlite";
   /** Listed and read, never written: another tool owns the file. */
   readOnly?: true;
   /**
@@ -264,12 +264,14 @@ export interface McpConfigFile extends PathCandidate {
    * "mastracode" is that family read by its keys alone, type ignored, "pi"
    * is that family without sse that keeps the entry fields it doesn't manage,
    * "openbot" is one table row per server, stdio or streamable HTTP, "codex"
-   * is the standard family with HTTP headers under `http_headers`, and "vibe" is an
-   * array of tables that name themselves, headers under `auth`, no sse.
+   * is the standard family with HTTP headers under `http_headers`, "vibe" is an
+   * array of tables that name themselves, headers under `auth`, no sse, and
+   * "hermes" is the family without `type`, sse spelled `transport: sse`.
    */
   dialect:
     | "standard"
     | "codex"
+    | "hermes"
     | "antigravity"
     | "mastracode"
     | "opencode"

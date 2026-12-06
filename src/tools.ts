@@ -107,7 +107,7 @@ export const harnessesTools = [
     name: "harnesses_mcp_add",
     title: "Harnesses MCP Add",
     description:
-      "Add or replace one MCP server in a harness config. JSON configs are rewritten; TOML configs get a surgical, comment-preserving edit.",
+      "Add or replace one MCP server in a harness config. JSON configs are rewritten; TOML, JSONC and YAML configs get a surgical, comment-preserving edit.",
     effect: "destructive",
     idempotent: true,
     input: schemas.mcpAdd,
@@ -197,7 +197,7 @@ export const harnessesTools = [
     name: "harnesses_mcp_remove",
     title: "Harnesses MCP Remove",
     description:
-      "Remove one MCP server from a harness config. JSON configs are rewritten; TOML configs get a surgical, comment-preserving edit.",
+      "Remove one MCP server from a harness config. JSON configs are rewritten; TOML, JSONC and YAML configs get a surgical, comment-preserving edit.",
     effect: "destructive",
     idempotent: true,
     input: schemas.mcpRemove,
