@@ -599,12 +599,12 @@ describe("addMcpServer / removeMcpServer", () => {
     const original = JSON.stringify({ mcpServers: { probe: { command: "original" } } });
     writeFileSync(ambientFile, original);
 
-    expect(() =>
-      Reflect.apply(addMcpServer, undefined, [claude, server, undefined, isolated]),
-    ).toThrow(TypeError);
-    expect(() =>
-      Reflect.apply(removeMcpServer, undefined, [claude, "probe", undefined, isolated]),
-    ).toThrow(TypeError);
+    expect(() => {
+      Reflect.apply(addMcpServer, undefined, [claude, server, undefined, isolated]);
+    }).toThrow(TypeError);
+    expect(() => {
+      Reflect.apply(removeMcpServer, undefined, [claude, "probe", undefined, isolated]);
+    }).toThrow(TypeError);
     expect(readFileSync(ambientFile, "utf8")).toBe(original);
     expect(existsSync(isolatedFile)).toBe(false);
 
