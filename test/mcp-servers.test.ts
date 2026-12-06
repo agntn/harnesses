@@ -587,6 +587,34 @@ describe("addMcpServer / removeMcpServer", () => {
     expect(existsSync(join(dirs.projectRoot, ".mcp.json"))).toBe(false);
   });
 
+  it("refuses legacy path overrides even when the scope was left undefined", () => {
+    const ambient = fixtureDirs();
+    const isolated = fixtureDirs();
+    vi.stubEnv("HOME", ambient.homeDir);
+    vi.stubEnv("USERPROFILE", ambient.homeDir);
+    const claude = getHarness("claude");
+    const server = { name: "probe", transport: "stdio" as const, command: "node" };
+    const ambientFile = join(ambient.homeDir, ".claude.json");
+    const isolatedFile = join(isolated.homeDir, ".claude.json");
+    const original = JSON.stringify({ mcpServers: { probe: { command: "original" } } });
+    writeFileSync(ambientFile, original);
+
+    expect(() =>
+      Reflect.apply(addMcpServer, undefined, [claude, server, undefined, isolated]),
+    ).toThrow(TypeError);
+    expect(() =>
+      Reflect.apply(removeMcpServer, undefined, [claude, "probe", undefined, isolated]),
+    ).toThrow(TypeError);
+    expect(readFileSync(ambientFile, "utf8")).toBe(original);
+    expect(existsSync(isolatedFile)).toBe(false);
+
+    expect(addMcpServer(claude, server, isolated).path).toBe(isolatedFile);
+    expect(removeMcpServer(claude, "probe", isolated).path).toBe(isolatedFile);
+    expect(readFileSync(ambientFile, "utf8")).toBe(original);
+    expect(removeMcpServer(claude, "probe").path).toBe(ambientFile);
+    expect(addMcpServer(claude, server).path).toBe(ambientFile);
+  });
+
   it("adds, replaces, and removes a server in a JSON config", () => {
     const dirs = fixtureDirs();
     const claude = getHarness("claude");
