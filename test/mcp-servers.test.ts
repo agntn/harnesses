@@ -2614,6 +2614,51 @@ memory:`,
     expect(readFileSync(path, "utf8")).toBe(body);
   });
 
+  it("preserves native references and literal values through repeated Hermes syncs", () => {
+    const dirs = fixtureDirs();
+    vi.stubEnv("XDG_CONFIG_HOME", undefined);
+    vi.stubEnv("HERMES_FIXTURE_VALUE", "writer-process-value");
+    vi.stubEnv("HERMES_FIXTURE_PROFILE_ONLY", undefined);
+    const master = join(dirs.homeDir, ".config", "agntn", "mcp.jsonc");
+    mkdirSync(dirname(master), { recursive: true });
+    const mcpServers = {
+      remote: {
+        url: "https://example.com/mcp",
+        headers: {
+          Authorization: "Bearer ${HERMES_FIXTURE_VALUE}",
+          "X-Profile": "${env:HERMES_FIXTURE_PROFILE_ONLY}",
+          "X-Mode": "literal",
+        },
+      },
+      local: {
+        command: "node",
+        args: ["srv.mjs", "${env:HERMES_FIXTURE_PROFILE_ONLY}"],
+        env: {
+          PRIMARY: "${HERMES_FIXTURE_VALUE}",
+          SECONDARY: "${env:HERMES_FIXTURE_PROFILE_ONLY}",
+          MODE: "literal",
+        },
+      },
+    };
+    writeFileSync(master, JSON.stringify({ mcpServers }));
+    const path = hermesConfig(dirs.homeDir, "model: x\n");
+    const hermes = [getHarness("hermes")];
+
+    expect(syncMcpServers(hermes, linux(dirs)).targets[0]?.results).toEqual([
+      { name: "remote", action: "added" },
+      { name: "local", action: "added" },
+    ]);
+    const written = readFileSync(path, "utf8");
+    expect(parseYamlConfig(written)).toEqual({ model: "x", mcp_servers: mcpServers });
+
+    vi.stubEnv("HERMES_FIXTURE_VALUE", undefined);
+    expect(syncMcpServers(hermes, linux(dirs)).targets[0]?.results).toEqual([
+      { name: "remote", action: "unchanged" },
+      { name: "local", action: "unchanged" },
+    ]);
+    expect(readFileSync(path, "utf8")).toBe(written);
+  });
+
   it("syncs into the commented config, check first, and is idempotent", () => {
     const dirs = fixtureDirs();
     vi.stubEnv("XDG_CONFIG_HOME", undefined);
