@@ -24,6 +24,7 @@ import {
   type SyncTargetResult,
 } from "../src/index.ts";
 import Cursor from "../src/harnesses/cursor.ts";
+import { parseYamlConfig } from "../src/mcp-yaml.ts";
 import { mcpList, mcpSync } from "../src/tool-operations.ts";
 
 afterEach(() => {
@@ -2274,6 +2275,9 @@ describe("Hermes config.yaml", () => {
   const HERMES_CONFIG = `# my hermes
 model:
   default: openrouter/free # keep
+display:
+  cli_refresh_interval: 1.0
+  personality: ''
 toolsets:
 - web
 - terminal
@@ -2431,6 +2435,82 @@ memory:`,
       expect(readFileSync(path, "utf8")).toBe(HERMES_CONFIG);
     },
   );
+
+  it("reads values the way PyYAML does, 008 as a string and 0777 as octal", () => {
+    const dirs = fixtureDirs();
+    hermesConfig(
+      dirs.homeDir,
+      "mcp_servers:\n  x:\n    command: srv\n    args:\n    - 008\n    - 1e3\n    env:\n      TOKEN: 008\n      PORT: 0777\n    enabled: Off\n",
+    );
+
+    expect(listMcpServers(getHarness("hermes"), linux(dirs))[0]?.servers).toEqual([
+      {
+        name: "x",
+        transport: "stdio",
+        command: "srv",
+        args: ["008", "1e3"],
+        env: { TOKEN: "008" },
+        enabled: false,
+      },
+    ]);
+  });
+
+  /* Expected values come from yaml.safe_load in PyYAML 6.0.3, the reader Hermes runs. */
+  it.each([
+    ["008", "008"],
+    ["0777", 511],
+    ["-0b101", -5],
+    ["0x1F", 31],
+    ["1_000", 1000],
+    ["1:20", 80],
+    ["190:20:30.15", 685_230.15],
+    ["1e3", "1e3"],
+    ["1.0e+3", 1000],
+    [".5", 0.5],
+    ["-.inf", Number.NEGATIVE_INFINITY],
+    ["on", true],
+    ["No", false],
+    ["y", "y"],
+    ["~", null],
+    ["", null],
+    ["2026-12-6 1:02:03", new Date("2026-12-06T01:02:03Z")],
+    ["2026-12-06 10:00:00.5 +02:00", new Date("2026-12-06T08:00:00.500Z")],
+    ["'='", "="],
+    ["09", "09"],
+  ])("reads %j in config.yaml as PyYAML does", (text, value) => {
+    const dirs = fixtureDirs();
+    hermesConfig(
+      dirs.homeDir,
+      `mcp_servers:\n  x:\n    url: https://example.com/mcp\n    headers:\n      v: ${text}\n`,
+    );
+
+    const [listing] = listMcpServers(getHarness("hermes"), linux(dirs));
+    expect(listing?.error).toBeUndefined();
+    const raw = parseYamlConfig(readFileSync(listing?.path ?? "", "utf8"));
+    expect(raw).toEqual({
+      mcp_servers: { x: { url: "https://example.com/mcp", headers: { v: value } } },
+    });
+  });
+
+  it("keeps the YAML 1.1 spelling of every field a replace leaves alone", () => {
+    const dirs = fixtureDirs();
+    const kept =
+      "    timeout: 1:20\n    lazy: on\n    since: 2026-12-6 1:02:03\n    tools:\n      include:\n      - a\n";
+    const path = hermesConfig(
+      dirs.homeDir,
+      `mcp_servers:\n  x:\n    command: old\n    env:\n      TOKEN: 008\n    enabled: yes\n${kept}`,
+    );
+
+    addMcpServer(
+      getHarness("hermes"),
+      { name: "x", transport: "stdio", command: "new", env: { TOKEN: "008" }, enabled: true },
+      linux(dirs),
+    );
+
+    expect(readFileSync(path, "utf8")).toBe(
+      `mcp_servers:\n  x:\n    command: new\n    env:\n      TOKEN: 008\n    enabled: yes\n${kept}`,
+    );
+  });
 
   it("keeps the tool filter and timeout Hermes added while the transport stays", () => {
     const dirs = fixtureDirs();

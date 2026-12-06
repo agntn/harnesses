@@ -1,9 +1,10 @@
 /**
  * Hermes keeps its MCP servers in config.yaml, a file people edit by hand
- * and Hermes reads with PyYAML, so YAML 1.1. Edits go through the parsed
- * document, and everything outside the target server keeps its bytes.
+ * and Hermes reads with PyYAML. Reads here resolve scalars the same way, and
+ * edits go through the parsed document, so everything else keeps its bytes.
  */
 import { createRequire } from "node:module";
+import { isDeepStrictEqual } from "node:util";
 import type { Document, Node as YamlNode, YAMLMap } from "yaml";
 
 type Yaml = typeof import("yaml");
@@ -22,6 +23,169 @@ const PLAIN_ASCII = /^[!-~](?:[ -~]*[!-~])?$/;
 /** Print options that give a file back unchanged. */
 type PrintOptions = Readonly<{ indentSeq: boolean; lineWidth: number }>;
 
+/**
+ * Prints a scalar from its source text while that still means the same value.
+ *
+ * @param fallback - Printer for a value with no source text.
+ * @returns {(item: Readonly<{ source?: unknown; value: unknown }>) => string} The printer.
+ */
+function source(fallback: (value: unknown) => string) {
+  return (item: Readonly<{ source?: unknown; value: unknown }>): string =>
+    typeof item.source === "string" && reads(item.source, item.value)
+      ? item.source
+      : fallback(item.value);
+}
+
+/**
+ * Whether plain text still reads back as this value, so keeping it can't change what Hermes sees.
+ *
+ * @param text - Source text of a scalar.
+ * @param value - The value it was read as.
+ * @returns {boolean} Whether the text means that value.
+ */
+function reads(text: string, value: unknown): boolean {
+  const tag = PYYAML_TAGS.find((candidate) => candidate.test.test(text));
+  if (tag === undefined) return false;
+  return isDeepStrictEqual(tag.resolve(text), value);
+}
+
+function sexagesimal(digits: string): number {
+  return digits.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+/**
+ * Applies a leading sign to a number read without it, underscores dropped.
+ *
+ * @param text - Scalar text as written.
+ * @param read - Reader for the unsigned digits.
+ * @returns {number} The value.
+ */
+function signed(text: string, read: (digits: string) => number): number {
+  const digits = text.replaceAll("_", "");
+  const value = read(digits.replace(/^[-+]/u, ""));
+  return digits.startsWith("-") ? -value : value;
+}
+
+function pyInt(digits: string): number {
+  if (digits.startsWith("0b")) return Number.parseInt(digits.slice(2), 2);
+  if (digits.startsWith("0x")) return Number.parseInt(digits.slice(2), 16);
+  if (digits.includes(":")) return sexagesimal(digits);
+  return /^0[0-7]+$/u.test(digits) ? Number.parseInt(digits, 8) : Number(digits);
+}
+
+function pyFloat(digits: string): number {
+  const lower = digits.toLowerCase();
+  if (lower === ".nan") return Number.NaN;
+  if (lower === ".inf") return Number.POSITIVE_INFINITY;
+  return digits.includes(":") ? sexagesimal(digits) : Number(digits);
+}
+
+/**
+ * A float PyYAML reads back as one: it wants a dot and a signed exponent.
+ *
+ * @param value - Number to write.
+ * @returns {string} Its YAML 1.1 text.
+ */
+function floatText(value: unknown): string {
+  if (typeof value !== "number") return String(value);
+  if (Number.isNaN(value)) return ".nan";
+  if (!Number.isFinite(value)) return value > 0 ? ".inf" : "-.inf";
+  const text = String(value);
+  return text.includes("e") && !text.includes(".") ? text.replace("e", ".0e") : text;
+}
+
+/** PyYAML's timestamp parts: date, optional time, fraction and zone. */
+const TIMESTAMP_PARTS =
+  /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:[Tt]|[ \t]+)([0-9]{1,2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]*))?(?:[ \t]*(Z|([-+])([0-9]{1,2})(?::([0-9]{2}))?))?)?$/u;
+
+/**
+ * Reads a YAML timestamp the way PyYAML does, one without a zone as UTC.
+ *
+ * @param text - Timestamp as written.
+ * @returns {Date} The instant, invalid when the text isn't one.
+ */
+function utcDate(text: string): Date {
+  const parts = TIMESTAMP_PARTS.exec(text);
+  if (!parts) return new Date(Number.NaN);
+  const [, year, month, day, hour, minute, second, fraction, , sign, zoneHour, zoneMinute] =
+    parts.map((part) => part ?? "");
+  const local = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+    Number((fraction ?? "").slice(0, 3).padEnd(3, "0")),
+  );
+  const offset = (Number(zoneHour) * 60 + Number(zoneMinute)) * 60_000;
+  return new Date(sign === "-" ? local + offset : local - offset);
+}
+
+function dateText(value: unknown): string {
+  return value instanceof Date && !Number.isNaN(value.getTime())
+    ? value.toISOString()
+    : String(value);
+}
+
+/* PyYAML's implicit resolver patterns, from yaml/resolver.py. */
+const NULL_TEXT = /^(?:~|null|Null|NULL|)$/u;
+const BOOL_TEXT =
+  /^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$/u;
+const INT_TEXT =
+  /^(?:[-+]?0b[01_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)$/u;
+const FLOAT_TEXT =
+  /^(?:[-+]?[0-9][0-9_]*\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$/u;
+const TIMESTAMP_TEXT =
+  /^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt]|[ \t]+)[0-9]{1,2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9]{1,2}(?::[0-9]{2})?))?)$/u;
+
+/** PyYAML's implicit resolvers, so a value reads here the way Hermes reads it. */
+const PYYAML_TAGS = [
+  {
+    tag: "tag:yaml.org,2002:null",
+    default: true,
+    identify: (value: unknown) => value === null,
+    test: NULL_TEXT,
+    resolve: () => null,
+    stringify: source(() => "null"),
+  },
+  {
+    tag: "tag:yaml.org,2002:bool",
+    default: true,
+    identify: (value: unknown) => typeof value === "boolean",
+    test: BOOL_TEXT,
+    resolve: (text: string) => /^(?:yes|true|on)$/iu.test(text),
+    stringify: source(String),
+  },
+  {
+    tag: "tag:yaml.org,2002:int",
+    default: true,
+    identify: (value: unknown) => Number.isInteger(value),
+    test: INT_TEXT,
+    resolve: (text: string) => signed(text, pyInt),
+    stringify: source(String),
+  },
+  {
+    tag: "tag:yaml.org,2002:float",
+    default: true,
+    identify: (value: unknown) => typeof value === "number",
+    test: FLOAT_TEXT,
+    resolve: (text: string) => signed(text, pyFloat),
+    stringify: source(floatText),
+  },
+  {
+    tag: "tag:yaml.org,2002:timestamp",
+    default: true,
+    identify: (value: unknown) => value instanceof Date,
+    test: TIMESTAMP_TEXT,
+    resolve: utcDate,
+    stringify: source(dateText),
+  },
+];
+
+/** Plain strings by default, PyYAML's resolvers on top. */
+const PYYAML = { schema: "failsafe", customTags: PYYAML_TAGS, merge: true } as const;
+
 /* yaml is most of the modules a package import loads, and only Hermes needs it here. */
 function yaml(): Yaml {
   return createRequire(import.meta.url)("yaml") as Yaml;
@@ -34,7 +198,7 @@ function yaml(): Yaml {
  * @returns {unknown} The parsed value.
  */
 export function parseYamlConfig(raw: string): unknown {
-  return yaml().parse(raw, { logLevel: "error" }) ?? {};
+  return yaml().parse(raw, { ...PYYAML, logLevel: "error" }) ?? {};
 }
 
 /**
@@ -94,7 +258,7 @@ class YamlConfig {
   readonly #options: PrintOptions | undefined;
 
   constructor(raw: string) {
-    this.#doc = this.#lib.parseDocument(raw);
+    this.#doc = this.#lib.parseDocument(raw, PYYAML);
     this.#options = this.#printOptions(raw);
   }
 
@@ -123,7 +287,7 @@ class YamlConfig {
     if (edit.entry === undefined) {
       map?.delete(edit.name);
     } else {
-      map?.set(this.#node(edit.name), this.#node(edit.entry));
+      map?.set(this.#node(edit.name), this.#kept(map.get(edit.name, true), edit.entry));
     }
     return this.#doc.toString(this.#options);
   }
@@ -167,6 +331,27 @@ class YamlConfig {
   }
 
   /**
+   * The new entry as a node, each unchanged old value put back as written.
+   *
+   * @param old - Entry node the server had, if any.
+   * @param entry - Plain entry about to replace it.
+   * @returns {YamlNode} The node to store.
+   */
+  #kept(old: unknown, entry: Readonly<Record<string, unknown>>): YamlNode {
+    const node = this.#node(entry);
+    if (!this.#lib.isMap(old) || !this.#lib.isMap(node)) return node;
+    for (const pair of node.items) {
+      const before = old.get(pair.key, true);
+      if (isDeepStrictEqual(this.#plain(before), this.#plain(pair.value))) pair.value = before;
+    }
+    return node;
+  }
+
+  #plain(node: unknown): unknown {
+    return this.#lib.isNode(node) ? node.toJS(this.#doc) : node;
+  }
+
+  /**
    * A new node with quotes on each string {@link misread} would lose.
    *
    * @param value - Plain value to turn into a node.
@@ -194,7 +379,7 @@ class YamlConfig {
   #misread(text: string): boolean {
     if (!PLAIN_ASCII.test(text) || text === "=" || text === "<<") return true;
     try {
-      return this.#lib.parse(text, { version: "1.1", logLevel: "silent" }) !== text;
+      return this.#lib.parse(text, { ...PYYAML, logLevel: "silent" }) !== text;
     } catch {
       return true;
     }
