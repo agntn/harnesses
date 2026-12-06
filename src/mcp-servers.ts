@@ -503,10 +503,9 @@ function requirePrimeReference(server: McpServerConfig, key: string, value: stri
 
 /**
  * Shapes a server's env and headers for one dialect before it is compared or written:
- * Prime Agent keeps `${NAME}` references in env and refuses literals there, every other
- * dialect gets the references resolved from the environment of this
- * process, the same way `~` and `${HOME}` are expanded before a sync. A header
- * value may hold its reference inside a longer string, such as `Bearer ${TOKEN}`.
+ * Hermes resolves references from its active profile at connect time, so it gets them
+ * unchanged. Prime Agent keeps `${NAME}` references in env and refuses literals there.
+ * Other env and header references are resolved from this process before writing.
  *
  * @param server - Normalized server, possibly carrying references.
  * @param dialect - Target harness config dialect.
@@ -516,6 +515,7 @@ function resolveEnvReferences(
   server: McpServerConfig,
   dialect: McpConfigFile["dialect"],
 ): McpServerConfig {
+  if (dialect === "hermes") return server;
   if (dialect === "prime") {
     for (const [key, value] of Object.entries(server.env ?? {}))
       requirePrimeReference(server, key, value);
