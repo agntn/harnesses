@@ -1244,7 +1244,7 @@ export function addMcpServer(
   server: McpServerConfig,
   options: Readonly<McpEditOptions> = {},
 ): { path: string; replaced: boolean } {
-  const config = writableConfig(harness, editScope(options), options);
+  const config = writableConfig(harness, editScope(options, arguments.length), options);
   return writeShapedServer(config, shapeForDialect(server, config.entry.dialect), options);
 }
 
@@ -1306,7 +1306,7 @@ export function removeMcpServer(
   name: string,
   options: Readonly<McpEditOptions> = {},
 ): { path: string; removed: boolean } {
-  const scope = editScope(options);
+  const scope = editScope(options, arguments.length);
   const result = removeFromConfig(writableConfig(harness, scope, options), name, options);
   if (scope !== "user") return result;
   const siblings = mergedUserConfigs(harness, result.path, options).filter(
@@ -1392,12 +1392,16 @@ export interface McpSyncOptions extends ResolveOptions {
 }
 
 /**
- * Refuses the old positional scope, which would otherwise edit the user file.
+ * Refuses the old positional form, which could otherwise edit the wrong file.
  *
  * @param options - Third argument of an add or remove.
+ * @param argumentCount - Actual arguments, including an explicit undefined scope.
  * @returns {"user" | "project"} The scope to edit.
  */
-function editScope(options: Readonly<McpEditOptions>): "user" | "project" {
+function editScope(options: Readonly<McpEditOptions>, argumentCount: number): "user" | "project" {
+  if (argumentCount > 3) {
+    throw new TypeError("Pass scope and path overrides together in the third argument");
+  }
   if (typeof options !== "object" || options === null) {
     throw new TypeError(
       `Expected options like { scope: "project" }, got ${JSON.stringify(options)}`,
