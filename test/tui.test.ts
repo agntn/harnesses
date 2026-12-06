@@ -11,10 +11,14 @@ const plainTheme = {};
 describe("shared extension TUI", () => {
   it.each(["harnesses_run", "harnesses_models"] as const)("shows cancellation in %s", (name) => {
     const line = renderToolResult(
-      name,
-      { details: { id: "pi", aborted: true, timedOut: false, exitCode: null, models: [] } },
-      true,
-      {},
+      {
+        tool: name,
+        result: {
+          details: { id: "pi", aborted: true, timedOut: false, exitCode: null, models: [] },
+        },
+        isError: true,
+        options: {},
+      },
       plainTheme,
     );
     expect(line).toContain("aborted");
@@ -23,10 +27,12 @@ describe("shared extension TUI", () => {
 
   it("marks an advisor answer with a tool call written as text", () => {
     const line = renderToolResult(
-      "harnesses_run",
-      { details: { id: "claude", exitCode: 0, timedOut: false, warning: "made up" } },
-      false,
-      {},
+      {
+        tool: "harnesses_run",
+        result: { details: { id: "claude", exitCode: 0, timedOut: false, warning: "made up" } },
+        isError: false,
+        options: {},
+      },
       plainTheme,
     );
     expect(line).toContain("exit 0");
@@ -52,9 +58,11 @@ describe("shared extension TUI", () => {
 
   it("keeps a harness prompt bounded in the call row", () => {
     const line = renderToolCall(
-      "harnesses_run",
-      { id: "pi", prompt: "x".repeat(500) },
-      { executionStarted: true },
+      {
+        tool: "harnesses_run",
+        args: { id: "pi", prompt: "x".repeat(500) },
+        options: { executionStarted: true },
+      },
       plainTheme,
     );
 
@@ -65,18 +73,20 @@ describe("shared extension TUI", () => {
 
   it("summarizes detected harnesses without printing the full result", () => {
     const line = renderToolResult(
-      "harnesses_detect",
       {
-        details: {
-          harnesses: [
-            { id: "pi", installed: true },
-            { id: "omp", installed: true },
-            { id: "codex", installed: false },
-          ],
+        tool: "harnesses_detect",
+        result: {
+          details: {
+            harnesses: [
+              { id: "pi", installed: true },
+              { id: "omp", installed: true },
+              { id: "codex", installed: false },
+            ],
+          },
         },
+        isError: false,
+        options: {},
       },
-      false,
-      {},
       plainTheme,
     );
 
@@ -85,21 +95,21 @@ describe("shared extension TUI", () => {
 
   it("summarizes harness info batches", () => {
     const call = renderToolCall(
-      "harnesses_info",
-      { id: ["pi", "omp"] },
-      { executionStarted: true },
+      { tool: "harnesses_info", args: { id: ["pi", "omp"] }, options: { executionStarted: true } },
       plainTheme,
     );
     const result = renderToolResult(
-      "harnesses_info",
       {
-        details: [
-          { id: "pi", name: "Pi" },
-          { id: "omp", name: "OMP" },
-        ],
+        tool: "harnesses_info",
+        result: {
+          details: [
+            { id: "pi", name: "Pi" },
+            { id: "omp", name: "OMP" },
+          ],
+        },
+        isError: false,
+        options: {},
       },
-      false,
-      {},
       plainTheme,
     );
 
@@ -109,10 +119,12 @@ describe("shared extension TUI", () => {
 
   it("renders failures as terminal-safe status lines", () => {
     const line = renderToolResult(
-      "harnesses_info",
-      { details: { error: "Unknown\u001B[31m harness\nnope" } },
-      true,
-      {},
+      {
+        tool: "harnesses_info",
+        result: { details: { error: "Unknown\u001B[31m harness\nnope" } },
+        isError: true,
+        options: {},
+      },
       plainTheme,
     );
 
@@ -124,12 +136,12 @@ describe("shared extension TUI", () => {
       content: [{ type: "text", text: "first\u001B[31m line\nsecond line" }],
       details: { id: "pi", name: "Pi" },
     };
-    const collapsed = renderToolResult("harnesses_info", result, false, {}, plainTheme);
+    const collapsed = renderToolResult(
+      { tool: "harnesses_info", result: result, isError: false, options: {} },
+      plainTheme,
+    );
     const expanded = renderToolResult(
-      "harnesses_info",
-      result,
-      false,
-      { expanded: true },
+      { tool: "harnesses_info", result: result, isError: false, options: { expanded: true } },
       plainTheme,
     );
 
@@ -140,13 +152,15 @@ describe("shared extension TUI", () => {
   it("keeps expanded single-line output up to the body limit", () => {
     const marker = "TAIL-MARKER";
     const expanded = renderToolResult(
-      "harnesses_info",
       {
-        content: [{ type: "text", text: `${"x".repeat(3000)}${marker}` }],
-        details: { id: "pi", name: "Pi" },
+        tool: "harnesses_info",
+        result: {
+          content: [{ type: "text", text: `${"x".repeat(3000)}${marker}` }],
+          details: { id: "pi", name: "Pi" },
+        },
+        isError: false,
+        options: { expanded: true },
       },
-      false,
-      { expanded: true },
       plainTheme,
     );
 
@@ -155,10 +169,14 @@ describe("shared extension TUI", () => {
 
   it("wraps expanded output to the viewport, keeping wide characters whole", () => {
     const expanded = renderToolResult(
-      "harnesses_info",
-      { content: [{ type: "text", text: "abcdef\n日本語x\n1\u{FE0F}\u{20E3}a\u{301}bc" }] },
-      false,
-      { expanded: true, viewportWidth: 6 },
+      {
+        tool: "harnesses_info",
+        result: {
+          content: [{ type: "text", text: "abcdef\n日本語x\n1\u{FE0F}\u{20E3}a\u{301}bc" }],
+        },
+        isError: false,
+        options: { expanded: true, viewportWidth: 6 },
+      },
       plainTheme,
     );
 
@@ -190,10 +208,7 @@ describe("shared extension TUI", () => {
       },
     ];
     const expanded = renderToolResult(
-      "harnesses_info",
-      { content },
-      false,
-      { expanded: true },
+      { tool: "harnesses_info", result: { content }, isError: false, options: { expanded: true } },
       plainTheme,
     );
     expect(expanded).toBe(`✓ (read)\n  ${"x".repeat(15999)}…`);
@@ -209,17 +224,21 @@ describe("shared extension TUI", () => {
   ])("preserves joined preview boundaries for %#", (...texts) => {
     const joined = texts.join("\n");
     const whole = renderToolResult(
-      "harnesses_info",
-      { content: [{ text: joined }] },
-      false,
-      { expanded: true },
+      {
+        tool: "harnesses_info",
+        result: { content: [{ text: joined }] },
+        isError: false,
+        options: { expanded: true },
+      },
       plainTheme,
     );
     const split = renderToolResult(
-      "harnesses_info",
-      { content: texts.map((text) => ({ text })) },
-      false,
-      { expanded: true },
+      {
+        tool: "harnesses_info",
+        result: { content: texts.map((text) => ({ text })) },
+        isError: false,
+        options: { expanded: true },
+      },
       plainTheme,
     );
     expect(split).toBe(whole);
@@ -228,10 +247,12 @@ describe("shared extension TUI", () => {
 
   it("marks no-op mutations as unsuccessful", () => {
     const line = renderToolResult(
-      "harnesses_mcp_remove",
-      { details: { id: "pi", action: "noop" } },
-      false,
-      {},
+      {
+        tool: "harnesses_mcp_remove",
+        result: { details: { id: "pi", action: "noop" } },
+        isError: false,
+        options: {},
+      },
       plainTheme,
     );
 

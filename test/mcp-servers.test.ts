@@ -151,7 +151,6 @@ describe("listMcpServers", () => {
     addMcpServer(
       getHarness("prime-agent"),
       { name: "extra", transport: "stdio", command: "wiki", env: { WIKI_ROOT: "${WIKI_ROOT}" } },
-      "user",
       dirs,
     );
 
@@ -178,7 +177,6 @@ describe("listMcpServers", () => {
       addMcpServer(
         getHarness("prime-agent"),
         { name: "wiki", transport: "stdio", command: "wiki", env: { WIKI_ROOT: "/srv/wiki" } },
-        "user",
         dirs,
       ),
     ).toThrow(McpEnvError);
@@ -197,7 +195,6 @@ describe("listMcpServers", () => {
         command: "node",
         env: { TOKEN: "${HARNESSES_TEST_TOKEN}" },
       },
-      "user",
       dirs,
     );
     const probe = nestedRecord(
@@ -211,7 +208,6 @@ describe("listMcpServers", () => {
         addMcpServer(
           getHarness("claude"),
           { name: "probe", transport: "stdio", command: "node", env: { TOKEN: `\${${missing}}` } },
-          "user",
           dirs,
         ),
       ).toThrow(McpEnvError);
@@ -577,6 +573,20 @@ describe("mcpList by name", () => {
 });
 
 describe("addMcpServer / removeMcpServer", () => {
+  it("refuses the old positional scope instead of editing the user file", () => {
+    const dirs = fixtureDirs();
+    const claude = getHarness("claude");
+    const server = { name: "probe", transport: "stdio", command: "node" };
+    for (const edit of [addMcpServer, removeMcpServer]) {
+      const second = edit === addMcpServer ? server : "probe";
+      expect(() => {
+        Reflect.apply(edit, undefined, [claude, second, "project", dirs]);
+      }).toThrow(TypeError);
+    }
+    expect(existsSync(join(dirs.homeDir, ".claude.json"))).toBe(false);
+    expect(existsSync(join(dirs.projectRoot, ".mcp.json"))).toBe(false);
+  });
+
   it("adds, replaces, and removes a server in a JSON config", () => {
     const dirs = fixtureDirs();
     const claude = getHarness("claude");
@@ -587,11 +597,15 @@ describe("addMcpServer / removeMcpServer", () => {
       args: ["srv.mjs"],
     };
 
-    const added = addMcpServer(claude, server, "project", dirs);
+    const added = addMcpServer(claude, server, { ...dirs, scope: "project" });
     expect(added.replaced).toBe(false);
     expect(added.path).toBe(join(dirs.projectRoot, ".mcp.json"));
 
-    const replaced = addMcpServer(claude, { ...server, args: ["srv2.mjs"] }, "project", dirs);
+    const replaced = addMcpServer(
+      claude,
+      { ...server, args: ["srv2.mjs"] },
+      { ...dirs, scope: "project" },
+    );
     expect(replaced.replaced).toBe(true);
 
     const listed = listMcpServers(claude, dirs).find((l) => l.scope === "project");
@@ -599,9 +613,9 @@ describe("addMcpServer / removeMcpServer", () => {
       { name: "probe", transport: "stdio", command: "node", args: ["srv2.mjs"] },
     ]);
 
-    const removed = removeMcpServer(claude, "probe", "project", dirs);
+    const removed = removeMcpServer(claude, "probe", { ...dirs, scope: "project" });
     expect(removed.removed).toBe(true);
-    expect(removeMcpServer(claude, "probe", "project", dirs).removed).toBe(false);
+    expect(removeMcpServer(claude, "probe", { ...dirs, scope: "project" }).removed).toBe(false);
   });
 
   it("preserves unrelated keys in the config file", () => {
@@ -614,7 +628,6 @@ describe("addMcpServer / removeMcpServer", () => {
     addMcpServer(
       getHarness("claude"),
       { name: "extra", transport: "http", url: "https://example.com" },
-      "user",
       dirs,
     );
 
@@ -643,8 +656,8 @@ describe("addMcpServer / removeMcpServer", () => {
       }),
     );
 
-    addMcpServer(pi, { name: "wiki", transport: "stdio", command: "wiki-mcp" }, "user", dirs);
-    addMcpServer(pi, { name: "docs", transport: "stdio", command: "docs-mcp" }, "user", dirs);
+    addMcpServer(pi, { name: "wiki", transport: "stdio", command: "wiki-mcp" }, dirs);
+    addMcpServer(pi, { name: "docs", transport: "stdio", command: "docs-mcp" }, dirs);
 
     expect(nestedRecord(parseJsonRecord(config), "mcpServers")).toEqual({
       wiki: {
@@ -665,8 +678,7 @@ describe("addMcpServer / removeMcpServer", () => {
       addMcpServer(
         getHarness("pi"),
         { name: "events", transport: "sse", url: "https://example.com/sse" },
-        "project",
-        dirs,
+        { ...dirs, scope: "project" },
       ),
     ).toThrow(McpTransportError);
     expect(existsSync(join(dirs.projectRoot, ".pi", "mcp.json"))).toBe(false);
@@ -683,7 +695,6 @@ describe("addMcpServer / removeMcpServer", () => {
         url: "https://example.com/mcp",
         headers: { Authorization: "Bearer token" },
       },
-      "user",
       dirs,
     );
 
@@ -702,7 +713,6 @@ describe("addMcpServer / removeMcpServer", () => {
       addMcpServer(
         getHarness("antigravity"),
         { name: "events", transport: "sse", url: "https://example.com/sse" },
-        "user",
         dirs,
       ),
     ).toThrow(McpTransportError);
@@ -715,8 +725,7 @@ describe("addMcpServer / removeMcpServer", () => {
     addMcpServer(
       getHarness("opencode"),
       { name: "srv", transport: "stdio", command: "bun", args: ["x", "srv"], env: { K: "v" } },
-      "project",
-      dirs,
+      { ...dirs, scope: "project" },
     );
 
     const raw = parseJsonRecord(join(dirs.projectRoot, "opencode.json"));
@@ -734,14 +743,12 @@ describe("addMcpServer / removeMcpServer", () => {
     addMcpServer(
       mastracode,
       { name: "events", transport: "sse", url: "https://example.com/sse", enabled: true },
-      "project",
-      dirs,
+      { ...dirs, scope: "project" },
     );
     addMcpServer(
       mastracode,
       { name: "local", transport: "stdio", command: "node", args: ["srv.mjs"], env: { K: "v" } },
-      "project",
-      dirs,
+      { ...dirs, scope: "project" },
     );
 
     const raw = nestedRecord(
@@ -768,7 +775,6 @@ describe("addMcpServer / removeMcpServer", () => {
     const added = addMcpServer(
       grok,
       { name: "probe", transport: "stdio", command: "node", args: ["srv.mjs"], env: { K: "v" } },
-      "user",
       dirs,
     );
     expect(added.replaced).toBe(false);
@@ -790,19 +796,18 @@ describe("addMcpServer / removeMcpServer", () => {
     const replaced = addMcpServer(
       grok,
       { name: "probe", transport: "http", url: "https://example.com/mcp" },
-      "user",
       dirs,
     );
     expect(replaced.replaced).toBe(true);
 
-    const removed = removeMcpServer(grok, "probe", "user", dirs);
+    const removed = removeMcpServer(grok, "probe", dirs);
     expect(removed.removed).toBe(true);
     const final = readFileSync(configPath, "utf8");
     expect(final).toContain("# my grok config");
     expect(final).toContain('theme = "auto" # keep');
     expect(final).toContain("[mcp_servers.keep]");
     expect(final).not.toContain("probe");
-    expect(removeMcpServer(grok, "probe", "user", dirs).removed).toBe(false);
+    expect(removeMcpServer(grok, "probe", dirs).removed).toBe(false);
   });
 
   /** Umask 022 trims 660, so that case fails without the chmod. */
@@ -818,10 +823,10 @@ describe("addMcpServer / removeMcpServer", () => {
     chmodSync(configPath, want);
     const mode = (): number => statSync(configPath).mode & 0o777;
 
-    addMcpServer(codex, { name: "hub", transport: "http", url: "http://h/mcp" }, "user", dirs);
+    addMcpServer(codex, { name: "hub", transport: "http", url: "http://h/mcp" }, dirs);
     expect(mode()).toBe(want);
 
-    removeMcpServer(codex, "hub", "user", dirs);
+    removeMcpServer(codex, "hub", dirs);
     expect(mode()).toBe(want);
   });
 
@@ -839,9 +844,9 @@ describe("addMcpServer / removeMcpServer", () => {
         `[mcp_servers.keep]\ncommand = "k"\n\n${head}\ncommand = "old"\n\n[ mcp_servers.x.env ]\nK = "v"\n`,
       );
 
-      addMcpServer(harness, { name: "x", transport: "stdio", command: "new" }, "user", dirs);
+      addMcpServer(harness, { name: "x", transport: "stdio", command: "new" }, dirs);
       expect(readFileSync(path, "utf8"), head).not.toMatch(/old|K = /);
-      expect(removeMcpServer(harness, "x", "user", dirs), head).toEqual({ path, removed: true });
+      expect(removeMcpServer(harness, "x", dirs), head).toEqual({ path, removed: true });
       expect(readFileSync(path, "utf8"), head).toBe('[mcp_servers.keep]\ncommand = "k"\n');
     }
   });
@@ -852,7 +857,6 @@ describe("addMcpServer / removeMcpServer", () => {
     const added = addMcpServer(
       getHarness("codex"),
       { name: "files", transport: "stdio", command: "npx", args: ["-y", "server-files"] },
-      "user",
       dirs,
     );
     expect(added.replaced).toBe(false);
@@ -883,7 +887,6 @@ describe("addMcpServer / removeMcpServer", () => {
     const added = addMcpServer(
       kilo,
       { name: "probe", transport: "http", url: "https://example.com/mcp" },
-      "user",
       dirs,
     );
     expect(added).toEqual({ path, replaced: false });
@@ -898,9 +901,9 @@ describe("addMcpServer / removeMcpServer", () => {
       { name: "probe", transport: "http", url: "https://example.com/mcp" },
     ]);
 
-    expect(removeMcpServer(kilo, "probe", "user", dirs)).toEqual({ path, removed: true });
+    expect(removeMcpServer(kilo, "probe", dirs)).toEqual({ path, removed: true });
     expect(readFileSync(path, "utf8")).toBe(original);
-    expect(removeMcpServer(kilo, "probe", "user", dirs).removed).toBe(false);
+    expect(removeMcpServer(kilo, "probe", dirs).removed).toBe(false);
     expect(existsSync(join(dirs.homeDir, ".config", "kilo", "kilo.json"))).toBe(false);
   });
 
@@ -912,16 +915,14 @@ describe("addMcpServer / removeMcpServer", () => {
     mkdirSync(kiloDir, { recursive: true });
     mkdirSync(opencodeDir, { recursive: true });
 
-    expect(addMcpServer(getHarness("kilo"), server, "user", dirs).path).toBe(
-      join(kiloDir, "kilo.jsonc"),
-    );
+    expect(addMcpServer(getHarness("kilo"), server, dirs).path).toBe(join(kiloDir, "kilo.jsonc"));
 
     writeFileSync(join(opencodeDir, "opencode.jsonc"), "{ /* mine */ }\n");
-    expect(addMcpServer(getHarness("opencode"), server, "user", dirs).path).toBe(
+    expect(addMcpServer(getHarness("opencode"), server, dirs).path).toBe(
       join(opencodeDir, "opencode.jsonc"),
     );
     writeFileSync(join(opencodeDir, "opencode.json"), "{}\n");
-    expect(addMcpServer(getHarness("opencode"), server, "user", dirs).path).toBe(
+    expect(addMcpServer(getHarness("opencode"), server, dirs).path).toBe(
       join(opencodeDir, "opencode.json"),
     );
   });
@@ -934,8 +935,7 @@ describe("addMcpServer / removeMcpServer", () => {
     const added = addMcpServer(
       getHarness("mastracode"),
       { name: "probe", transport: "stdio", command: "node" },
-      "project",
-      dirs,
+      { ...dirs, scope: "project" },
     );
 
     expect(added.path).toBe(join(dirs.projectRoot, ".mastracode", "mcp.json"));
@@ -954,12 +954,12 @@ describe("addMcpServer / removeMcpServer", () => {
     writeFileSync(jsonc, "{}\n");
     writeFileSync(json, JSON.stringify({ mcp: { probe: { type: "local", command: ["x"] } } }));
 
-    expect(removeMcpServer(kilo, "probe", "user", dirs)).toEqual({ path: json, removed: true });
+    expect(removeMcpServer(kilo, "probe", dirs)).toEqual({ path: json, removed: true });
     expect(parseJsonRecord(json)).toEqual({ mcp: {} });
 
     writeFileSync(jsonc, '{ "mcp": { "probe": { "type": "local", "command": ["y"] } } }\n');
     writeFileSync(json, JSON.stringify({ mcp: { probe: { type: "local", command: ["x"] } } }));
-    expect(removeMcpServer(kilo, "probe", "user", dirs)).toEqual({ path: jsonc, removed: true });
+    expect(removeMcpServer(kilo, "probe", dirs)).toEqual({ path: jsonc, removed: true });
     const servers = listMcpServers(kilo, dirs).flatMap((l) => l.servers);
     expect(servers).toEqual([]);
   });
@@ -971,12 +971,7 @@ describe("addMcpServer / removeMcpServer", () => {
     writeFileSync(path, '{ "mcp": [] }\n');
 
     expect(() =>
-      addMcpServer(
-        getHarness("kilo"),
-        { name: "x", transport: "stdio", command: "y" },
-        "user",
-        dirs,
-      ),
+      addMcpServer(getHarness("kilo"), { name: "x", transport: "stdio", command: "y" }, dirs),
     ).toThrow(/non-object at mcp/);
     expect(readFileSync(path, "utf8")).toBe('{ "mcp": [] }\n');
   });
@@ -986,10 +981,10 @@ describe("addMcpServer / removeMcpServer", () => {
     const dirs = { homeDir, projectRoot: homeDir };
     const server = { name: "x", transport: "stdio" as const, command: "y" };
 
-    expect(() => addMcpServer(getHarness("codex"), server, "project", dirs)).toThrow(
+    expect(() => addMcpServer(getHarness("codex"), server, { ...dirs, scope: "project" })).toThrow(
       /project-scope MCP config is the user config .*config\.toml.*scope "user"/,
     );
-    expect(() => removeMcpServer(getHarness("codex"), "x", "project", dirs)).toThrow(
+    expect(() => removeMcpServer(getHarness("codex"), "x", { ...dirs, scope: "project" })).toThrow(
       /project-scope MCP config is the user config/,
     );
     expect(existsSync(join(homeDir, ".codex", "config.toml"))).toBe(false);
@@ -1002,7 +997,6 @@ describe("addMcpServer / removeMcpServer", () => {
       addMcpServer(
         getHarness("github-copilot"),
         { name: "x", transport: "stdio", command: "y" },
-        "user",
         dirs,
       ),
     ).toThrow(/no user-scope MCP config/);
@@ -1277,7 +1271,7 @@ describe("syncMcpServers", () => {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, "// nothing here yet\n");
 
-    addMcpServer(getHarness("kilo"), { name: "x", transport: "stdio", command: "n" }, "user", dirs);
+    addMcpServer(getHarness("kilo"), { name: "x", transport: "stdio", command: "n" }, dirs);
 
     expect(readFileSync(path, "utf8").startsWith("// nothing here yet\n{\n")).toBe(true);
     expect(listMcpServers(getHarness("kilo"), dirs).find((l) => l.path === path)?.servers).toEqual([
@@ -1658,7 +1652,6 @@ describe("syncMcpServers", () => {
       addMcpServer(
         getHarness("claude"),
         { name: "mine", transport: "stdio", command: "own-server" },
-        "user",
         dirs,
       );
       writeMaster(dirs.homeDir, masterBody(["claude"]));
@@ -1699,7 +1692,6 @@ describe("syncMcpServers", () => {
       addMcpServer(
         getHarness("claude"),
         { name: "node_repl", transport: "stdio", command: "node_repl" },
-        "user",
         dirs,
       );
       const targets = [getHarness("codex"), getHarness("claude")];
@@ -1755,7 +1747,6 @@ describe("syncMcpServers", () => {
       addMcpServer(
         getHarness("claude"),
         { name: "mine", transport: "stdio", command: "own-server" },
-        "user",
         dirs,
       );
       const targets = [getHarness("claude"), getHarness("codex")];
@@ -1809,7 +1800,6 @@ describe("syncMcpServers", () => {
       addMcpServer(
         getHarness("claude"),
         { name: "mine", transport: "stdio", command: "own-server" },
-        "user",
         dirs,
       );
       writeMaster(dirs.homeDir, masterWith(["claude"], { excludes: [] }));
@@ -1947,7 +1937,6 @@ describe("codex HTTP headers", () => {
         url: "http://127.0.0.1:7340/mcp/hub",
         headers: { Authorization: "Bearer t" },
       },
-      "user",
       dirs,
     );
 
@@ -1980,7 +1969,6 @@ describe("header references", () => {
         url: "http://h/mcp",
         headers: { Authorization: "Bearer ${HARNESSES_TEST_HUB_TOKEN}", "X-Plain": "keep" },
       },
-      "user",
       dirs,
     );
 
@@ -2004,7 +1992,6 @@ describe("header references", () => {
           url: "http://h/mcp",
           headers: { Authorization: "Bearer ${HARNESSES_TEST_UNSET_TOKEN}" },
         },
-        "user",
         dirs,
       ),
     ).toThrow(/hub: header Authorization references HARNESSES_TEST_UNSET_TOKEN, which is not set/);
@@ -2026,7 +2013,6 @@ describe("header references for Prime Agent", () => {
         url: "http://h/mcp",
         headers: { Authorization: "Bearer ${HARNESSES_TEST_HUB_TOKEN}" },
       },
-      "user",
       dirs,
     );
 
@@ -2132,7 +2118,6 @@ headers = { "X-Client" = "vibe" }
           command: "/opt/dir with space/srv",
           args: ["a b"],
         },
-        "user",
         dirs,
       ),
     ).toEqual({ path, replaced: true });
@@ -2145,7 +2130,6 @@ headers = { "X-Client" = "vibe" }
         headers: { Authorization: "Bearer t" },
         enabled: false,
       },
-      "user",
       dirs,
     );
 
@@ -2164,7 +2148,7 @@ headers = { "X-Client" = "vibe" }
       "remote",
     ]);
 
-    expect(removeMcpServer(vibe, "oauth1", "user", dirs)).toEqual({ path, removed: true });
+    expect(removeMcpServer(vibe, "oauth1", dirs)).toEqual({ path, removed: true });
     const after = readFileSync(path, "utf8");
     expect(after).not.toContain("oauth1");
     expect(after).toContain("# the hosted one");
@@ -2184,12 +2168,12 @@ headers = { "X-Client" = "vibe" }
     const path = vibeConfig(dirs.homeDir, VIBE_CONFIG);
 
     for (const name of ["two words", "_x", "a.b", "x-"]) {
-      expect(() =>
-        addMcpServer(vibe, { name, transport: "stdio", command: "n" }, "user", dirs),
-      ).toThrow(/Mistral Vibe takes letters, digits, _ and -/);
+      expect(() => addMcpServer(vibe, { name, transport: "stdio", command: "n" }, dirs)).toThrow(
+        /Mistral Vibe takes letters, digits, _ and -/,
+      );
     }
     expect(() =>
-      addMcpServer(vibe, { name: "ev", transport: "sse", url: "https://e/sse" }, "user", dirs),
+      addMcpServer(vibe, { name: "ev", transport: "sse", url: "https://e/sse" }, dirs),
     ).toThrow(McpTransportError);
     expect(readFileSync(path, "utf8")).toBe(VIBE_CONFIG);
   });
@@ -2198,7 +2182,7 @@ headers = { "X-Client" = "vibe" }
     const dirs = fixtureDirs();
     const path = vibeConfig(dirs.homeDir, 'theme = "auto"\nmcp_servers = []\n');
 
-    addMcpServer(getHarness("vibe"), { name: "x", transport: "stdio", command: "n" }, "user", dirs);
+    addMcpServer(getHarness("vibe"), { name: "x", transport: "stdio", command: "n" }, dirs);
 
     expect(readFileSync(path, "utf8")).toBe(
       'theme = "auto"\n\n[[mcp_servers]]\nname = "x"\ntransport = "stdio"\ncommand = ["n"]\n',
@@ -2214,12 +2198,12 @@ headers = { "X-Client" = "vibe" }
         `${head}\nname = "x"\ntransport = "stdio"\ncommand = "old"\n\n[ mcp_servers.env ]\nK = "v"\n`,
       );
 
-      addMcpServer(vibe, { name: "x", transport: "stdio", command: "new" }, "user", dirs);
+      addMcpServer(vibe, { name: "x", transport: "stdio", command: "new" }, dirs);
       expect(listMcpServers(vibe, dirs)[0]?.servers, head).toEqual([
         { name: "x", transport: "stdio", command: "new" },
       ]);
       expect(readFileSync(path, "utf8"), head).not.toContain("old");
-      expect(removeMcpServer(vibe, "x", "user", dirs), head).toEqual({ path, removed: true });
+      expect(removeMcpServer(vibe, "x", dirs), head).toEqual({ path, removed: true });
       expect(readFileSync(path, "utf8"), head).toBe("");
     }
   });

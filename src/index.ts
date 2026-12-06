@@ -52,6 +52,7 @@ export {
 } from "./mcp-servers.ts";
 export type {
   McpConfigListing,
+  McpEditOptions,
   McpSyncOptions,
   SyncReport,
   SyncTargetResult,

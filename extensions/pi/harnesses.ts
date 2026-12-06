@@ -29,11 +29,18 @@ async function loadTools(): Promise<typeof HarnessToolList> {
   return (await import(url.href)) as typeof HarnessToolList;
 }
 
+/**
+ * Pi hands the error flag to `renderResult` as a fourth argument.
+ *
+ * @param tool - Harness tool name.
+ * @returns {PiRenderers} Call and result renderers.
+ */
 function statusRenderers(tool: HarnessToolName): PiRenderers {
   return {
     renderCall(args: unknown, theme: StatusTheme, context: RenderOptions) {
-      return new Text(renderToolCall(tool, args, context, theme), 0, 0);
+      return new Text(renderToolCall({ tool, args, options: context }, theme), 0, 0);
     },
+    /* oxlint-disable-next-line max-params */
     renderResult(
       result: RenderedToolResult,
       options: RenderOptions,
@@ -41,7 +48,7 @@ function statusRenderers(tool: HarnessToolName): PiRenderers {
       context?: Readonly<{ isError?: boolean }>,
     ) {
       return new Text(
-        renderToolResult(tool, result, context?.isError === true, options, theme),
+        renderToolResult({ tool, result, isError: context?.isError === true, options }, theme),
         0,
         0,
       );

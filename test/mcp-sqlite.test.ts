@@ -153,12 +153,7 @@ describe("OpenBot MCP servers in openbot.db", () => {
     insertRow(options.database, { name: "first", position: 4 });
 
     expect(
-      addMcpServer(
-        openbot,
-        { name: "probe", transport: "stdio", command: "node" },
-        "user",
-        options,
-      ),
+      addMcpServer(openbot, { name: "probe", transport: "stdio", command: "node" }, options),
     ).toEqual({ path: options.database, replaced: false });
     const added = rows(options.database).find((row) => row.name === "probe");
     expect(added).toMatchObject({ position: 5, enabled: 1, args_json: "[]", url: "" });
@@ -174,7 +169,6 @@ describe("OpenBot MCP servers in openbot.db", () => {
       addMcpServer(
         openbot,
         { name: "probe", transport: "stdio", command: "npx", env: { TOKEN: "t" } },
-        "user",
         options,
       ),
     ).toEqual({ path: options.database, replaced: true });
@@ -188,12 +182,7 @@ describe("OpenBot MCP servers in openbot.db", () => {
       working_directory: "/srv",
     });
 
-    addMcpServer(
-      openbot,
-      { name: "probe", transport: "http", url: "https://x.test" },
-      "user",
-      options,
-    );
+    addMcpServer(openbot, { name: "probe", transport: "http", url: "https://x.test" }, options);
     expect(rows(options.database).find((row) => row.name === "probe")).toMatchObject({
       transport: "http",
       command: "",
@@ -202,11 +191,11 @@ describe("OpenBot MCP servers in openbot.db", () => {
       url: "https://x.test",
     });
 
-    expect(removeMcpServer(openbot, "probe", "user", options)).toEqual({
+    expect(removeMcpServer(openbot, "probe", options)).toEqual({
       path: options.database,
       removed: true,
     });
-    expect(removeMcpServer(openbot, "probe", "user", options).removed).toBe(false);
+    expect(removeMcpServer(openbot, "probe", options).removed).toBe(false);
     expect(rows(options.database).map((row) => row.name)).toEqual(["first"]);
   });
 
@@ -214,14 +203,9 @@ describe("OpenBot MCP servers in openbot.db", () => {
     const options = fixture();
     expect(listMcpServers(openbot, options)[0]).toMatchObject({ exists: false, servers: [] });
     expect(() =>
-      addMcpServer(
-        openbot,
-        { name: "probe", transport: "stdio", command: "node" },
-        "user",
-        options,
-      ),
+      addMcpServer(openbot, { name: "probe", transport: "stdio", command: "node" }, options),
     ).toThrow(/No database at .*openbot\.db yet/);
-    expect(removeMcpServer(openbot, "probe", "user", options).removed).toBe(false);
+    expect(removeMcpServer(openbot, "probe", options).removed).toBe(false);
     expect(listMcpServers(openbot, options)[0]?.exists).toBe(false);
   });
 
@@ -237,12 +221,7 @@ describe("OpenBot MCP servers in openbot.db", () => {
     const add =
       (name: string, transport: "stdio" | "sse" = "stdio") =>
       () =>
-        addMcpServer(
-          openbot,
-          { name, transport, command: "node", url: "https://x.test" },
-          "user",
-          options,
-        );
+        addMcpServer(openbot, { name, transport, command: "node", url: "https://x.test" }, options);
 
     expect(add("events", "sse")).toThrow(McpTransportError);
     expect(add(" OpenBot_Browser ")).toThrow(McpLimitError);

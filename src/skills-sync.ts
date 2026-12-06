@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { syncDirectoryLink } from "./directory-link.ts";
-import type { DirectoryLinkAction } from "./directory-link.ts";
+import {
+  type DirectoryLinkAction,
+  type SyncCheckOptions,
+  syncDirectoryLink,
+} from "./directory-link.ts";
 import type { Harness } from "./harness.ts";
 import { agntnDataDir, resolvePathTemplate } from "./resolve.ts";
 import type { ResolveOptions } from "./types.ts";
@@ -53,8 +56,7 @@ function readSkills(sourceDir: string, check: boolean): string[] {
 function syncTarget(
   harness: Harness,
   sourceDir: string,
-  check: boolean,
-  options: ResolveOptions,
+  options: Readonly<SyncCheckOptions>,
 ): SkillsSyncTargetResult {
   const target = harness.skillsSyncTarget;
   if (target === null) {
@@ -75,9 +77,12 @@ function syncTarget(
   }
   // Registry paths end in a separator, which a directory symlink cannot carry.
   const targetDir = resolve(resolved.path);
-  const outcome = syncDirectoryLink("skills", harness.id, targetDir, sourceDir, check, options);
+  const outcome = syncDirectoryLink(
+    { kind: "skills", id: harness.id, targetDir, sourceDir },
+    options,
+  );
   const marker =
-    outcome.action === "skipped" ? undefined : writeMarker(target.marker, check, options);
+    outcome.action === "skipped" ? undefined : writeMarker(target.marker, options.check, options);
   return { id: harness.id, path: targetDir, ...outcome, ...(marker ? { marker } : {}) };
 }
 
@@ -127,6 +132,6 @@ export function syncSkills(
     source,
     check,
     skills,
-    targets: harnesses.map((harness) => syncTarget(harness, source, check, options)),
+    targets: harnesses.map((harness) => syncTarget(harness, source, { ...options, check })),
   };
 }
