@@ -66,8 +66,8 @@ catalogs:
       specifier: 4.13.1
       version: 4.13.1
     '@oh-my-pi/pi-coding-agent':
-      specifier: 18.20.0
-      version: 18.20.0
+      specifier: 18.20.3
+      version: 18.20.3
     '@types/node':
       specifier: 26.6.11
       version: 26.6.11
@@ -102,7 +102,7 @@ importers:
     dependencies:
       '@agntn/tools':
         specifier: catalog:deps
-        version: 0.4.2(@earendil-works/pi-coding-agent@1.5.2(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(ws@8.23.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.20.0)(ai@7.0.184(zod@4.6.7))(zod@4.6.7)
+        version: 0.4.2(@earendil-works/pi-coding-agent@1.5.2(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(ws@8.23.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.20.3)(ai@7.0.184(zod@4.6.7))(zod@4.6.7)
       '@modelcontextprotocol/server':
         specifier: catalog:deps
         version: 2.4.0
@@ -130,7 +130,7 @@ importers:
         version: 2.4.0
       '@oh-my-pi/pi-coding-agent':
         specifier: catalog:dev
-        version: 18.20.0
+        version: 18.20.3
       '@types/node':
         specifier: catalog:dev
         version: 26.6.11
@@ -1885,34 +1885,34 @@ packages:
       zod:
         optional: true
 
-  '@oh-my-pi/omp-stats@18.20.0':
-    resolution: {integrity: sha512-KIjc4TEwokONT0UZ5RxSRieHaL8zu3qnpxanP8YMSc1r0F+SzXkzynw9rS8Hxc61SBUCxM1Q+IgLXiw99M8Uhw==}
+  '@oh-my-pi/omp-stats@18.20.3':
+    resolution: {integrity: sha512-ybYbq8U8EX4fPnbBhDptevZnXpUE6nMkQydRalFefqHqoIHQt8QzaXa+DkLPabPjbKgZR0AMLhyegYC7zJty5Q==}
     engines: {bun: '>=1.4.4'}
     hasBin: true
 
-  '@oh-my-pi/omptype@18.20.0':
-    resolution: {integrity: sha512-Z+Gbo56PjzzlM1IDnKna8bVD8zaEE+SWOGliuzG9NpalnXwK12NQki7vVP09N4IgDQdXK6jQmEg+VZbFFXLYSw==}
+  '@oh-my-pi/omptype@18.20.3':
+    resolution: {integrity: sha512-r6qWIb4WZQ8x0LgvqhwKbqpnNfQDhHDWTzHZSPOZXdkoiHV1EiqnGlaG8YCuH9GbMopgWS2dT+UIVH2tz5AIHg==}
     engines: {bun: '>=1.4.4', node: '>=20'}
 
-  '@oh-my-pi/pi-agent-core@18.20.0':
-    resolution: {integrity: sha512-BCjaiV1L4Xz/Jm3xtnArNPuTMG2Ndw6t94sRfKNqCs3OK2ACSo/30gyBbJVaRpTL4wvBKZez+cMmsvmDAVEW4w==}
+  '@oh-my-pi/pi-agent-core@18.20.3':
+    resolution: {integrity: sha512-TlaUHsYRpFPdnYcT+sxiE5GbjASYiP9KVR2DD2LFNKirCXvTYja4lTWpl7AS3QpwOOMoiAkkXfxK1x4HoItUSA==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-ai@18.20.0':
-    resolution: {integrity: sha512-0PcMR1nF3T04legjEdEcZYOCUY1E24S6tXfF0OGiJL8vYqpV+TQFgWHGB2zTwKxxzdl6mtc+PL3lMw3vPHsybA==}
+  '@oh-my-pi/pi-ai@18.20.3':
+    resolution: {integrity: sha512-llGLmf3VKW2DN8+e3nH+l7hdWGX4pmJvP/eKRVYct7OqCnjyHUPiIuYEevWGeMM2D6GYyotA2Q9mbpEXf0TIfg==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-catalog@18.20.0':
-    resolution: {integrity: sha512-VqQwHQvQcZyY2kWvPb66FhmvgL1rVvmuONMqwyLRrPP4Uv/04EaMUX7ut4NyPYkd6QJS5SHSnQh5ERezZvTqVQ==}
+  '@oh-my-pi/pi-catalog@18.20.3':
+    resolution: {integrity: sha512-FmNky9YWpJtNR5rNQlyAnOooA5/LkLdKsfb1VGMqyYOBOYDMA1XvWhwgL/gm0DaPiAsgKHvVzYHwpj4QqrfkSg==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-coding-agent@18.20.0':
-    resolution: {integrity: sha512-1T3rcHUYRN+uCUaQN8rwRkGF5MX9niB3zUqX7eSn0n7g1Q1VwPJEubTOs5nhTkB5qufSizXUbBN5Pp+dEuWymg==}
+  '@oh-my-pi/pi-coding-agent@18.20.3':
+    resolution: {integrity: sha512-a0zzh87D4gWqLVcQnP031NejNk7fsnbq/dkX5fulfL39wzA/xonwpW66Yo9ZpOJeSgnqqYBdAV+pEB9/m6FAQA==}
     engines: {bun: '>=1.4.4'}
     hasBin: true
 
-  '@oh-my-pi/pi-mnemopi@18.20.0':
-    resolution: {integrity: sha512-qCwUmCONWZ0sTE/ytP/5thV/yTX5CCXYn0+GED3ckZ3wZfGe9cgnH819gVAz8qb4PG8tPSUL9lgw3JNR1xw6fw==}
+  '@oh-my-pi/pi-mnemopi@18.20.3':
+    resolution: {integrity: sha512-ybrvrYduftEvSQ9GiRxS1oFXqgpnuwgpnw9DV0BS/CNbfxzftSqzNmtcw2ecm1KcuaQKWx8BC+rxQLGooXaePw==}
     engines: {bun: '>=1.4.4'}
     hasBin: true
     peerDependencies:
@@ -1924,60 +1924,60 @@ packages:
       onnxruntime-node:
         optional: true
 
-  '@oh-my-pi/pi-natives-darwin-arm64@18.20.0':
-    resolution: {integrity: sha512-4+c+cLtVPWDbmWtTD7XwdWnP0MCumIFpYo3mcJlGwgFpOJHAULlph5o2B5rt1+SP3qB8Rd1f7SxKhpys/mMNzQ==}
+  '@oh-my-pi/pi-natives-darwin-arm64@18.20.3':
+    resolution: {integrity: sha512-WBpHSAuNc+6QHC2ECOErlUYS3put1bHylIbK1wJ76zbU5Jy744HYIWOuqIX6q4bb0JL8JvPPUgS58jVOppGBqA==}
     engines: {bun: '>=1.4.4'}
     cpu: [arm64]
     os: [darwin]
 
-  '@oh-my-pi/pi-natives-darwin-x64@18.20.0':
-    resolution: {integrity: sha512-/R8tJRecmJS7QLao3bj48zKbK3Yl0tRpA9DONOxs6ezpOwZ8AElcidDDT/L97PxaalqtZZV6sa+JHcPTE8AofQ==}
+  '@oh-my-pi/pi-natives-darwin-x64@18.20.3':
+    resolution: {integrity: sha512-aRBCmBo8dlR+b2KCMjea634YwFRqx25BlSVHZ+24Lb0dH/+HOxseaTcUI6fq5BHekkWwFUT+X1Q6LTKeHLt68g==}
     engines: {bun: '>=1.4.4'}
     cpu: [x64]
     os: [darwin]
 
-  '@oh-my-pi/pi-natives-linux-arm64@18.20.0':
-    resolution: {integrity: sha512-+9G5OYp+HAJXx6T4rxQ2msXZS2tUyX65ketjj72ascWaVmc4KAWE0sdIcZ9hS1gM3BLJphJCWUCm96ctOJ/BuA==}
+  '@oh-my-pi/pi-natives-linux-arm64@18.20.3':
+    resolution: {integrity: sha512-MwYXLphM6G/76yxamczgedPtGlgY7u9vWd0Ylmi5HRMpuNQ2andGCEvWRmHxNVo5lmBAt/LsJGeGTVvX05c1rg==}
     engines: {bun: '>=1.4.4'}
     cpu: [arm64]
     os: [linux]
 
-  '@oh-my-pi/pi-natives-linux-x64@18.20.0':
-    resolution: {integrity: sha512-ro0Aju4IQ/jgYM7dw9ZQHCpnbF8LmV7UGP52pGWNYFhkdJ0C5R35mmC57X/M6iJfIBJeQRojvS3f3sWSTyF4wA==}
+  '@oh-my-pi/pi-natives-linux-x64@18.20.3':
+    resolution: {integrity: sha512-6n+LTmff5CDSgliP4FC6iQG12HI3vc/LpcM51ZiYIHnDn5Iu7Hn+mnrHnhWOh3GzVVjVR+vt5M9/CY89Ntd76w==}
     engines: {bun: '>=1.4.4'}
     cpu: [x64]
     os: [linux]
 
-  '@oh-my-pi/pi-natives-win32-arm64@18.20.0':
-    resolution: {integrity: sha512-V9pGQcsh5aE+4tgZAYNJe/pq0QSCC+PYmQL5OQeFVy8Gbwj8EQApVJNf6EWarMZ09eFiDKEfaHjUZWOxL8v9kw==}
+  '@oh-my-pi/pi-natives-win32-arm64@18.20.3':
+    resolution: {integrity: sha512-mI5n57qqvEunhfYMfOaMIpt41JhbEqI1NqXJ1dn/gTdTaOAXju8CWseJcc+GWRXOyhxgp74CIk+L/X7onEOpkQ==}
     engines: {bun: '>=1.4.4'}
     cpu: [arm64]
     os: [win32]
 
-  '@oh-my-pi/pi-natives-win32-x64@18.20.0':
-    resolution: {integrity: sha512-j2d8BqRk1Mn8sN0B8n5h9+15d0sS9/wkDK0E8wFxa0I9QJmuTCGa6QXzJtiksHG+JCS7rG4vRJV9DreJrO3QtQ==}
+  '@oh-my-pi/pi-natives-win32-x64@18.20.3':
+    resolution: {integrity: sha512-l265RTZDPyazBGyIBtzybcTYkZNTezMseIoZdYbtgELR6KXBoSP9HEi/puvvSm8kbtHKPHv2c+98lDHIny0Nmg==}
     engines: {bun: '>=1.4.4'}
     cpu: [x64]
     os: [win32]
 
-  '@oh-my-pi/pi-natives@18.20.0':
-    resolution: {integrity: sha512-Unz7+dRNCvCoEoKF0DRyD/KL+q6xGGa7G7VUjt9/ziUpOGdozf8YEfChr5pNl9PvZ6b2qSn6wnIPmLXD0VjcJA==}
+  '@oh-my-pi/pi-natives@18.20.3':
+    resolution: {integrity: sha512-XIXYXOs7tygyRWoZjPe3thkk6jr+yULqRT8kfIGrdl2a+40XGcgsoyPJ6/RlKwY5YRvPy3VVX1P1yjgSRGCFpA==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-tui@18.20.0':
-    resolution: {integrity: sha512-4ESk08X3p4IPdmgFu0RK/1lUI6Tl0qfHwxn/AdWBvmSt46kXaJZb/6JHEkkg0rZh1sbhov7YItcl1zJ4I0Kkyw==}
+  '@oh-my-pi/pi-tui@18.20.3':
+    resolution: {integrity: sha512-SVxY8EpqCA3WHjthXS+ueawGADM7ePfQjs8oi0QdXlJSqjbZk5KC2PaBGApDkHTIvtIVICC+vbGA7za/IwL3OQ==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-utils@18.20.0':
-    resolution: {integrity: sha512-PdKLpUDkfG3/21MsAEm2EgcrBULIC4R8Khjr4DJxY0Tf8iMGB88PAaTaYE4z6Px1mZo5IWhbYnRNx2Bo55vmVw==}
+  '@oh-my-pi/pi-utils@18.20.3':
+    resolution: {integrity: sha512-c35GDXBvrVgu1by1r5YyQuc4xUuUgMvHPITCxKyr+jgTZjqUCFNBEcPLGP0D7ZjriTiw9NmR+0Hv/wCpMsWVFA==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/pi-wire@18.20.0':
-    resolution: {integrity: sha512-EgX/010dxeclR5GBY/Hq3P3mNnHxBicuxN2THRJI38bpwc8UzvJAyhSVjTIjmEp4SQpoc3zYPLeor93dQ+FK8Q==}
+  '@oh-my-pi/pi-wire@18.20.3':
+    resolution: {integrity: sha512-QY/xJf7Ln3KiWsGK57eb6k1qTUqcGDpBm9plmEcEhjDGOTdWprJuNLb4EgCww+jAopKmWmgCr2kWX5HMFOYR+g==}
     engines: {bun: '>=1.4.4'}
 
-  '@oh-my-pi/snapcompact@18.20.0':
-    resolution: {integrity: sha512-z7OahHZ21VUwnU/rZlJpzBYC0ibJPCiEaytGuegOXfpbxRjLIHhEGxycRRW9I26dA9s/mEqiTX/Q3rdDBPsYcg==}
+  '@oh-my-pi/snapcompact@18.20.3':
+    resolution: {integrity: sha512-oJ3mBf9zJj/0MeDwI70JLrlrrsjbGAOcqgRZuW8wnUgRmsgCgmhCh0y610d1OGEEdlm6atzCSwAmlMBG1WyVaQ==}
     engines: {bun: '>=1.4.4'}
 
   '@opentelemetry/api-logs@0.220.0':
@@ -8719,11 +8719,11 @@ snapshots:
       oxlint: 1.94.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@typescript/native-preview@7.0.0-dev.20260707.2)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/native-preview@7.0.0-dev.20260707.2)(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@6.0.3)(yaml@2.9.1))(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(terser@5.51.4)(typescript@6.0.3)(vitest@5.1.1)(yaml@2.9.1))
       oxlint-tsgolint: 7.0.2009
 
-  '@agntn/tools@0.4.2(@earendil-works/pi-coding-agent@1.5.2(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(ws@8.23.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.20.0)(ai@7.0.184(zod@4.6.7))(zod@4.6.7)':
+  '@agntn/tools@0.4.2(@earendil-works/pi-coding-agent@1.5.2(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(ws@8.23.1)(zod@4.6.7))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.20.3)(ai@7.0.184(zod@4.6.7))(zod@4.6.7)':
     optionalDependencies:
       '@earendil-works/pi-coding-agent': 1.5.2(@aws-sdk/credential-provider-node@3.972.99)(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(@smithy/signature-v4@5.7.5)(supports-color@10.2.2)(ws@8.23.1)(zod@4.6.7)
       '@modelcontextprotocol/server': 2.4.0
-      '@oh-my-pi/pi-coding-agent': 18.20.0
+      '@oh-my-pi/pi-coding-agent': 18.20.3
       ai: 7.0.184(zod@4.6.7)
       zod: 4.6.7
 
@@ -11109,56 +11109,56 @@ snapshots:
       - unplugin
       - vue
 
-  '@oh-my-pi/omp-stats@18.20.0':
+  '@oh-my-pi/omp-stats@18.20.3':
     dependencies:
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
       lucide-react: 1.84.0(react@19.2.7)
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
     transitivePeerDependencies:
       - '@types/react'
 
-  '@oh-my-pi/omptype@18.20.0': {}
+  '@oh-my-pi/omptype@18.20.3': {}
 
-  '@oh-my-pi/pi-agent-core@18.20.0':
+  '@oh-my-pi/pi-agent-core@18.20.3':
     dependencies:
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
-      '@oh-my-pi/pi-wire': 18.20.0
-      '@oh-my-pi/snapcompact': 18.20.0
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
+      '@oh-my-pi/pi-wire': 18.20.3
+      '@oh-my-pi/snapcompact': 18.20.3
       '@opentelemetry/api': 1.10.0
 
-  '@oh-my-pi/pi-ai@18.20.0':
+  '@oh-my-pi/pi-ai@18.20.3':
     dependencies:
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
-      '@oh-my-pi/pi-wire': 18.20.0
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
+      '@oh-my-pi/pi-wire': 18.20.3
 
-  '@oh-my-pi/pi-catalog@18.20.0':
+  '@oh-my-pi/pi-catalog@18.20.3':
     dependencies:
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
 
-  '@oh-my-pi/pi-coding-agent@18.20.0':
+  '@oh-my-pi/pi-coding-agent@18.20.3':
     dependencies:
       '@babel/parser': 7.29.15
-      '@oh-my-pi/omp-stats': 18.20.0
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-agent-core': 18.20.0
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-mnemopi': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-tui': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
-      '@oh-my-pi/pi-wire': 18.20.0
-      '@oh-my-pi/snapcompact': 18.20.0
+      '@oh-my-pi/omp-stats': 18.20.3
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-agent-core': 18.20.3
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-mnemopi': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-tui': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
+      '@oh-my-pi/pi-wire': 18.20.3
+      '@oh-my-pi/snapcompact': 18.20.3
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/api-logs': 0.220.0
       '@opentelemetry/context-async-hooks': 2.9.0(@opentelemetry/api@1.10.0)
@@ -11181,66 +11181,66 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@oh-my-pi/pi-mnemopi@18.20.0':
+  '@oh-my-pi/pi-mnemopi@18.20.3':
     dependencies:
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
 
-  '@oh-my-pi/pi-natives-darwin-arm64@18.20.0':
+  '@oh-my-pi/pi-natives-darwin-arm64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives-darwin-x64@18.20.0':
+  '@oh-my-pi/pi-natives-darwin-x64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives-linux-arm64@18.20.0':
+  '@oh-my-pi/pi-natives-linux-arm64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives-linux-x64@18.20.0':
+  '@oh-my-pi/pi-natives-linux-x64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives-win32-arm64@18.20.0':
+  '@oh-my-pi/pi-natives-win32-arm64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives-win32-x64@18.20.0':
+  '@oh-my-pi/pi-natives-win32-x64@18.20.3':
     optional: true
 
-  '@oh-my-pi/pi-natives@18.20.0':
+  '@oh-my-pi/pi-natives@18.20.3':
     optionalDependencies:
-      '@oh-my-pi/pi-natives-darwin-arm64': 18.20.0
-      '@oh-my-pi/pi-natives-darwin-x64': 18.20.0
-      '@oh-my-pi/pi-natives-linux-arm64': 18.20.0
-      '@oh-my-pi/pi-natives-linux-x64': 18.20.0
-      '@oh-my-pi/pi-natives-win32-arm64': 18.20.0
-      '@oh-my-pi/pi-natives-win32-x64': 18.20.0
+      '@oh-my-pi/pi-natives-darwin-arm64': 18.20.3
+      '@oh-my-pi/pi-natives-darwin-x64': 18.20.3
+      '@oh-my-pi/pi-natives-linux-arm64': 18.20.3
+      '@oh-my-pi/pi-natives-linux-x64': 18.20.3
+      '@oh-my-pi/pi-natives-win32-arm64': 18.20.3
+      '@oh-my-pi/pi-natives-win32-x64': 18.20.3
 
-  '@oh-my-pi/pi-tui@18.20.0':
+  '@oh-my-pi/pi-tui@18.20.3':
     dependencies:
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-agent-core': 18.20.0
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
-      '@oh-my-pi/pi-wire': 18.20.0
-      '@oh-my-pi/snapcompact': 18.20.0
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-agent-core': 18.20.3
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
+      '@oh-my-pi/pi-wire': 18.20.3
+      '@oh-my-pi/snapcompact': 18.20.3
 
-  '@oh-my-pi/pi-utils@18.20.0':
+  '@oh-my-pi/pi-utils@18.20.3':
     dependencies:
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
 
-  '@oh-my-pi/pi-wire@18.20.0': {}
+  '@oh-my-pi/pi-wire@18.20.3': {}
 
-  '@oh-my-pi/snapcompact@18.20.0':
+  '@oh-my-pi/snapcompact@18.20.3':
     dependencies:
-      '@oh-my-pi/omptype': 18.20.0
-      '@oh-my-pi/pi-ai': 18.20.0
-      '@oh-my-pi/pi-catalog': 18.20.0
-      '@oh-my-pi/pi-natives': 18.20.0
-      '@oh-my-pi/pi-utils': 18.20.0
-      '@oh-my-pi/pi-wire': 18.20.0
+      '@oh-my-pi/omptype': 18.20.3
+      '@oh-my-pi/pi-ai': 18.20.3
+      '@oh-my-pi/pi-catalog': 18.20.3
+      '@oh-my-pi/pi-natives': 18.20.3
+      '@oh-my-pi/pi-utils': 18.20.3
+      '@oh-my-pi/pi-wire': 18.20.3
 
   '@opentelemetry/api-logs@0.220.0':
     dependencies:
