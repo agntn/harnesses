@@ -80,7 +80,6 @@ export default async function harnessesExtension(pi: ExtensionAPI): Promise<void
 
   const { harnessesTools } = await loadTools();
   registerOmpTools(pi, harnessesTools, {
-    loadMode: "essential",
     renderers: Object.fromEntries(harnessToolNames.map((name) => [name, statusRenderers(name)])),
   });
 }

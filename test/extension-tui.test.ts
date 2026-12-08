@@ -255,11 +255,11 @@ describe("Pi and OMP extension renderers", () => {
     }
   });
 
-  it("keeps OMP approvals and the main tool list", () => {
+  it("keeps OMP approvals and leaves the load mode to OMP", () => {
     for (const [name, approval] of Object.entries(HARNESS_TOOL_APPROVALS)) {
       const registered = tool(ompTools, name);
       expect(registered.approval).toBe(approval);
-      expect(registered.loadMode).toBe("essential");
+      expect(registered.loadMode).toBeUndefined();
     }
   });
 
