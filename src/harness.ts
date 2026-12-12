@@ -653,6 +653,10 @@ export abstract class Harness {
   abstract readonly skills: PathCandidate[];
   /** User-scope skills directory that skill synchronization links; null when none is verified. */
   readonly skillsSyncTarget: SkillsSyncTarget | null = null;
+  /** @returns {readonly SkillsSyncTarget[]} Templates to choose from before linking a directory. */
+  get skillsSyncTargets(): readonly SkillsSyncTarget[] {
+    return this.skillsSyncTarget === null ? [] : [this.skillsSyncTarget];
+  }
   abstract readonly commands: PathCandidate[];
   /** Reusable prompt files; empty when no CLI template location is verified. */
   readonly promptTemplates: PathCandidate[] = [];
@@ -1026,10 +1030,7 @@ export abstract class Harness {
       sessions: this.resolveCandidates(this.sessions, options),
       instructions: this.resolveCandidates(this.instructions, options),
       skills: this.resolveCandidates(this.skills, options),
-      skillsSyncTarget:
-        this.skillsSyncTarget === null
-          ? null
-          : (this.resolveCandidates([this.skillsSyncTarget], options)[0] ?? null),
+      skillsSyncTarget: this.resolveCandidates(this.skillsSyncTargets, options)[0] ?? null,
       commands: this.resolveCandidates(this.commands, options),
       promptTemplates: this.resolveCandidates(this.promptTemplates, options),
       promptTemplateSyncTarget:

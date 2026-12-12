@@ -240,26 +240,41 @@ describe("skillsSyncTarget", () => {
   });
 
   /** Without it, hermes update fills the shared source with its catalog. */
-  it("writes the Hermes opt-out marker once, and only outside check mode", () => {
-    withoutXdgData(() => {
-      const { homeDir, sourceDir } = fixture();
-      const marker = join(homeDir, ".hermes", ".no-bundled-skills");
-      const hermes = getHarness("hermes");
+  it.each(["linux", "darwin", "win32"] as const)(
+    "writes the Hermes opt-out marker once, outside check mode on %s",
+    (platform) => {
+      withoutXdgData(() => {
+        const { root, homeDir, sourceDir } = fixture();
+        const local = join(root, "Local AppData");
+        vi.stubEnv("LOCALAPPDATA", local);
+        const home = platform === "win32" ? join(local, "hermes") : join(homeDir, ".hermes");
+        const marker = join(home, ".no-bundled-skills");
+        const path = join(home, "skills");
+        const hermes = getHarness("hermes");
+        const options = { homeDir, platform };
 
-      const check = syncSkills([hermes], true, { homeDir, platform: "linux" });
-      expect(check.targets[0]).toMatchObject({ action: "linked", marker });
-      expect(existsSync(marker)).toBe(false);
+        expect(hermes.resolve(options).skillsSyncTarget?.path).toBe(`${home}/skills/`);
+        const check = syncSkills([hermes], true, options);
+        expect(check.targets[0]).toMatchObject({ action: "linked", path, marker });
+        expect(existsSync(home)).toBe(false);
 
-      const first = syncSkills([hermes], false, { homeDir, platform: "linux" });
-      expect(first.targets[0]).toMatchObject({ action: "linked", marker });
-      expect(readFileSync(marker, "utf8")).toBe("");
-      expect(readlinkSync(join(homeDir, ".hermes", "skills"))).toBe(sourceDir);
+        const first = syncSkills([hermes], false, options);
+        expect(first.targets[0]).toMatchObject({ action: "linked", path, marker });
+        expect(readFileSync(marker, "utf8")).toBe("");
+        expect(readlinkSync(path)).toBe(sourceDir);
 
-      const second = syncSkills([hermes], false, { homeDir, platform: "linux" });
-      expect(second.targets).toEqual([
-        { id: "hermes", path: join(homeDir, ".hermes", "skills"), action: "unchanged" },
-      ]);
-    });
+        const second = syncSkills([hermes], false, options);
+        expect(second.targets).toEqual([{ id: "hermes", path, action: "unchanged" }]);
+      });
+    },
+  );
+
+  it.each([undefined, "", "relative"])("skips Hermes with LOCALAPPDATA=%s", (value) => {
+    vi.stubEnv("LOCALAPPDATA", value);
+    const { homeDir } = fixture();
+    vi.stubEnv("XDG_DATA_HOME", homeDir);
+    const report = syncSkills([getHarness("hermes")], true, { homeDir, platform: "win32" });
+    expect(report.targets[0]).toMatchObject({ action: "skipped" });
   });
 
   it("resolves the OpenCode skills destination under XDG_CONFIG_HOME", () => {

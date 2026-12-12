@@ -214,8 +214,10 @@ Neither has a user skills directory in the registry. It's also `null` for
 OpenBot, but for another reason. OpenBot reads only `~/.agents/skills/`, Codex's
 target. Syncing Codex already links it.
 
-Hermes would happily unpack its whole catalog into your shared folder. So its
-target has a `marker`, and sync drops an empty `~/.hermes/.no-bundled-skills`.
+Hermes would happily unpack its whole catalog into your shared folder. So sync
+leaves an empty `.no-bundled-skills` beside `skills/`, even on Windows.
+Use `getHarness("hermes").resolve({ platform: "win32" }).skillsSyncTarget`
+to see where, or `null` if `LOCALAPPDATA` isn't an absolute path.
 
 ## 🗺️ Harnesses
 

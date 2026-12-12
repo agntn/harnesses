@@ -58,8 +58,8 @@ function syncTarget(
   sourceDir: string,
   options: Readonly<SyncCheckOptions>,
 ): SkillsSyncTargetResult {
-  const target = harness.skillsSyncTarget;
-  if (target === null) {
+  const targets = harness.skillsSyncTargets;
+  if (targets.length === 0) {
     return {
       id: harness.id,
       action: "skipped",
@@ -67,7 +67,7 @@ function syncTarget(
     };
   }
 
-  const resolved = harness.resolveCandidates([target], options)[0];
+  const resolved = harness.resolveCandidates(targets, options)[0];
   if (resolved === undefined) {
     return {
       id: harness.id,
@@ -82,7 +82,7 @@ function syncTarget(
     options,
   );
   const marker =
-    outcome.action === "skipped" ? undefined : writeMarker(target.marker, options.check, options);
+    outcome.action === "skipped" ? undefined : writeMarker(resolved.marker, options.check, options);
   return { id: harness.id, path: targetDir, ...outcome, ...(marker ? { marker } : {}) };
 }
 

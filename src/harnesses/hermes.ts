@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { Harness } from "../harness.ts";
 import type { EnvOverride, PathCandidate, Platform } from "../types.ts";
 
@@ -110,14 +111,22 @@ export default class Hermes extends Harness {
       note: "skills.external_dirs in config.yaml adds more.",
     }),
   ];
-  override readonly skillsSyncTarget: Harness["skillsSyncTarget"] = {
-    path: "~/.hermes/skills/",
-    scope: "user",
-    level: "official",
-    platforms: ["linux", "darwin"],
-    marker: "~/.hermes/.no-bundled-skills",
+  readonly #targets = HOMES.map(([platforms, root]) => ({
+    path: `${root}/skills/`,
+    scope: "user" as const,
+    level: "official" as const,
+    platforms,
+    marker: `${root}/.no-bundled-skills`,
     note: "The marker keeps hermes update from copying its bundled catalog into the shared folder. It still seeds hermes-agent there.",
-  };
+  }));
+  override readonly skillsSyncTarget =
+    this.#targets.find(({ platforms }) => platforms.some((p) => p === process.platform)) ?? null;
+
+  override get skillsSyncTargets(): Harness["skillsSyncTargets"] {
+    return isAbsolute(process.env.LOCALAPPDATA ?? "")
+      ? this.#targets
+      : this.#targets.filter(({ platforms }) => !platforms.includes("win32"));
+  }
   readonly commands: Harness["commands"] = [];
   readonly hooks: Harness["hooks"] = inHome("hooks/", {
     scope: "user",
