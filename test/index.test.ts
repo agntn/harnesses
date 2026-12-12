@@ -232,7 +232,33 @@ describe("@agntn/harnesses", () => {
     expect(resolved).toBe("%HARNESSES_NONEXISTENT_VAR%/config.json");
   });
 
+  it.each([
+    [undefined, "/data"],
+    ["/config/", undefined],
+    ["/config/", "/data"],
+    ["", ""],
+  ])("resolves OpenCode with XDG config %s and data %s", (config, data) => {
+    vi.stubEnv("XDG_CONFIG_HOME", config);
+    vi.stubEnv("XDG_DATA_HOME", data);
+    const paths = getHarness("opencode").resolve({ homeDir: "/home/test" });
+    const base = config ? join(config, "opencode") : "/home/test/.config/opencode";
+    expect(paths.config.map((entry) => entry.path)).toEqual([
+      config ? join(base, "opencode.jsonc") : `${base}/opencode.jsonc`,
+      config ? join(base, "opencode.json") : `${base}/opencode.json`,
+      "opencode.jsonc",
+      "opencode.json",
+      ".opencode/opencode.jsonc",
+      ".opencode/opencode.json",
+    ]);
+    expect(paths.sessions[0]?.path).toBe(
+      data ? join(data, "opencode", "opencode.db") : "/home/test/.local/share/opencode/opencode.db",
+    );
+    expect(paths.skills.map((entry) => entry.path)).toContain("/home/test/.agents/skills/");
+  });
+
   it("should use uniform xdg paths for opencode across platforms", () => {
+    vi.stubEnv("XDG_CONFIG_HOME", undefined);
+    vi.stubEnv("XDG_DATA_HOME", undefined);
     const opencode = getHarness("opencode");
     const darwin = opencode.resolve({
       homeDir: "/Users/test",

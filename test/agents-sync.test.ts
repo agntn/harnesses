@@ -69,6 +69,25 @@ function requiredPath(target: Readonly<AgentTarget>): string {
 }
 
 describe("syncAgentsFiles", () => {
+  it("links OpenCode instructions and companions under XDG_CONFIG_HOME", () => {
+    const { homeDir } = fixture();
+    const config = join(homeDir, "custom");
+    vi.stubEnv("XDG_CONFIG_HOME", config);
+    onTestFinished(() => vi.unstubAllEnvs());
+    const source = join(config, "agntn");
+    mkdirSync(source, { recursive: true });
+    writeFileSync(join(source, "AGENTS.md"), "instructions");
+    writeFileSync(join(source, "rules.md"), "rules");
+    writeFileSync(join(source, "agents.jsonc"), JSON.stringify({ companions: ["rules.md"] }));
+
+    const harness = getHarness("opencode");
+    const target = join(config, "opencode", "AGENTS.md");
+    expect(syncAgentsFiles([harness], true, { homeDir }).targets[0]?.path).toBe(target);
+    syncAgentsFiles([harness], false, { homeDir });
+    expect(readlinkSync(target)).toBe(join(source, "AGENTS.md"));
+    expect(readlinkSync(join(config, "opencode", "rules.md"))).toBe(join(source, "rules.md"));
+  });
+
   it("links, repairs, adopts, and honors excludes", () => {
     withoutXdg(() => {
       const { homeDir } = fixture();

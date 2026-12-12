@@ -296,6 +296,14 @@ function syncFileTarget(target: FileTarget, options: Readonly<SyncCheckOptions>)
   return applyFileTarget(target, state, options);
 }
 
+function agentsPath(harness: Harness, options: ResolveOptions): string | null {
+  const template = harness.agentsFile;
+  if (!template) return null;
+  const entry = harness.instructions.find((candidate) => candidate.path === template);
+  if (!entry) return resolvePathTemplate(template, options);
+  return harness.resolveCandidates([entry], options)[0]?.path ?? null;
+}
+
 function syncTarget(
   harness: Harness,
   config: AgentsConfig,
@@ -304,7 +312,8 @@ function syncTarget(
   if (config.excludes.includes(harness.id)) {
     return { id: harness.id, action: "skipped", detail: "excluded by the agents config" };
   }
-  if (!harness.agentsFile) {
+  const path = agentsPath(harness, options);
+  if (!path) {
     return {
       id: harness.id,
       action: "skipped",
@@ -312,7 +321,6 @@ function syncTarget(
     };
   }
 
-  const path = resolvePathTemplate(harness.agentsFile, options);
   const target = syncFileTarget({ id: harness.id, path, source: config.source }, options);
   if (config.companions.length === 0) return { id: harness.id, ...target };
 
@@ -343,8 +351,9 @@ function preflightCompanions(
   }
 
   for (const harness of harnesses) {
-    if (config.excludes.includes(harness.id) || !harness.agentsFile) continue;
-    const path = resolvePathTemplate(harness.agentsFile, options);
+    if (config.excludes.includes(harness.id)) continue;
+    const path = agentsPath(harness, options);
+    if (!path) continue;
     const collision = config.companions.find(
       (relativePath) =>
         comparablePath(resolve(dirname(path), relativePath)) === comparablePath(path),
