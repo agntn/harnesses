@@ -158,18 +158,20 @@ interface Wrap {
  */
 /* oxlint-disable-next-line typescript/prefer-readonly-parameter-types */
 function wrapGrapheme(wrap: Wrap, segment: string, room: number): void {
-  const size = graphemeCells(segment);
-  if (wrap.used > 0 && wrap.used + size > room) {
+  const cells = graphemeCells(segment);
+  const tooWide = cells > room;
+  const size = tooWide ? 1 : cells;
+  if (wrap.used + size > room) {
     if (wrap.style) wrap.rows[wrap.rows.length - 1] += SGR_RESET;
     wrap.rows.push(wrap.style);
     wrap.used = 0;
   }
-  wrap.rows[wrap.rows.length - 1] += segment;
+  wrap.rows[wrap.rows.length - 1] += tooWide ? "…" : segment;
   wrap.used += size;
 }
 
 /**
- * Wraps a line at `room` cells, keeping graphemes whole and colors on each row.
+ * Wraps colored text at `room` cells. Only a grapheme wider than a whole row becomes `…`.
  *
  * @param text - Line whose only escapes are theme colors.
  * @param room - Cells per row.
@@ -194,12 +196,13 @@ function expandedBody(result: RenderedToolResult, theme: StatusTheme, width?: nu
   if (body.length === 0) return [];
   const truncated = body.length > RESULT_BODY_LIMIT;
   const bounded = truncated ? `${cutAt(body, RESULT_BODY_LIMIT - 1)}…` : body;
-  const room = width === undefined ? undefined : Math.max(1, Math.floor(width) - 2);
+  const indent = width !== undefined && width < 3 ? "" : "  ";
+  const room = width === undefined ? undefined : Math.max(1, Math.floor(width) - indent.length);
   return bounded
     .split(/\r?\n/)
     .map((line) => cleanTerminalText(line))
     .flatMap((line) => (room === undefined ? [line] : wrapCells(line, room)))
-    .map((piece) => `  ${paint(theme, "toolOutput", piece)}`);
+    .map((piece) => `${indent}${paint(theme, "toolOutput", piece)}`);
 }
 
 type CallDescriptionContext = Readonly<{
