@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { win32 } from "node:path";
 import { Harness } from "../harness.ts";
 import type { EnvOverride, PathCandidate, Platform } from "../types.ts";
 
@@ -120,10 +120,12 @@ export default class Hermes extends Harness {
     note: "The marker keeps hermes update from copying its bundled catalog into the shared folder. It still seeds hermes-agent there.",
   }));
   override readonly skillsSyncTarget =
-    this.#targets.find(({ platforms }) => platforms.some((p) => p === process.platform)) ?? null;
+    this.skillsSyncTargets.find(({ platforms }) =>
+      platforms?.some((p) => p === process.platform),
+    ) ?? null;
 
   override get skillsSyncTargets(): Harness["skillsSyncTargets"] {
-    return isAbsolute(process.env.LOCALAPPDATA ?? "")
+    return win32.isAbsolute(process.env.LOCALAPPDATA ?? "")
       ? this.#targets
       : this.#targets.filter(({ platforms }) => !platforms.includes("win32"));
   }

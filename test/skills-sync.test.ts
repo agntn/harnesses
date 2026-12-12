@@ -247,8 +247,8 @@ describe("skillsSyncTarget", () => {
         const { root, homeDir, sourceDir } = fixture();
         const local = join(root, "Local AppData");
         vi.stubEnv("LOCALAPPDATA", local);
-        const home = platform === "win32" ? join(local, "hermes") : join(homeDir, ".hermes");
-        const marker = join(home, ".no-bundled-skills");
+        const home = platform === "win32" ? `${local}/hermes` : `${homeDir}/.hermes`;
+        const marker = `${home}/.no-bundled-skills`;
         const path = join(home, "skills");
         const hermes = getHarness("hermes");
         const options = { homeDir, platform };
@@ -268,6 +268,20 @@ describe("skillsSyncTarget", () => {
       });
     },
   );
+
+  it("resolves a Windows drive without treating it as a local relative path", () => {
+    const local = String.raw`C:\Users\test\AppData\Local`;
+    vi.stubEnv("LOCALAPPDATA", local);
+    const hermes = getHarness("hermes");
+    const paths = hermes.resolve({ platform: "win32" });
+    expect(paths.skillsSyncTarget?.path).toBe(`${local}/hermes/skills/`);
+
+    if (process.platform !== "win32") {
+      vi.stubEnv("XDG_DATA_HOME", fixture().homeDir);
+      const report = syncSkills([hermes], true, { platform: "win32" });
+      expect(report.targets[0]).toMatchObject({ action: "skipped" });
+    }
+  });
 
   it.each([undefined, "", "relative"])("skips Hermes with LOCALAPPDATA=%s", (value) => {
     vi.stubEnv("LOCALAPPDATA", value);

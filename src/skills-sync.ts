@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
   type DirectoryLinkAction,
   type SyncCheckOptions,
@@ -68,7 +68,7 @@ function syncTarget(
   }
 
   const resolved = harness.resolveCandidates(targets, options)[0];
-  if (resolved === undefined) {
+  if (resolved === undefined || (options.platform === "win32" && !isAbsolute(resolved.path))) {
     return {
       id: harness.id,
       action: "skipped",
