@@ -941,7 +941,9 @@ describe("addMcpServer / removeMcpServer", () => {
     const dirs = fixtureDirs();
     const server = { name: "probe", transport: "stdio" as const, command: "node" };
     const kiloDir = join(dirs.homeDir, ".config", "kilo");
-    const opencodeDir = join(dirs.homeDir, ".config", "opencode");
+    const configHome = join(dirs.homeDir, "custom-config");
+    vi.stubEnv("XDG_CONFIG_HOME", configHome);
+    const opencodeDir = join(configHome, "opencode");
     mkdirSync(kiloDir, { recursive: true });
     mkdirSync(opencodeDir, { recursive: true });
 

@@ -12,12 +12,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { getAllHarnesses, getHarness, syncSkills } from "../src/index.ts";
 
 const temporaryRoots: string[] = [];
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of temporaryRoots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
@@ -261,8 +262,9 @@ describe("skillsSyncTarget", () => {
     });
   });
 
-  it("resolves the destination with the other paths", () => {
+  it("resolves the OpenCode skills destination under XDG_CONFIG_HOME", () => {
+    vi.stubEnv("XDG_CONFIG_HOME", "/config");
     const paths = getHarness("opencode").resolve({ homeDir: "/home/fixture", platform: "linux" });
-    expect(paths.skillsSyncTarget?.path).toBe("/home/fixture/.config/opencode/skills/");
+    expect(paths.skillsSyncTarget?.path).toBe(join("/config", "opencode", "skills/"));
   });
 });
