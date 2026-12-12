@@ -185,6 +185,25 @@ describe("shared extension TUI", () => {
     );
   });
 
+  it.each([
+    [1, "a\n…\n…"],
+    [2, "a\n日\n本"],
+    [3, "  a\n  …\n  …"],
+    [4, "  a\n  日\n  本"],
+  ] as const)("fits expanded output in %i cells", (viewportWidth, body) => {
+    const expanded = renderToolResult(
+      {
+        tool: "harnesses_info",
+        result: { content: [{ type: "text", text: "a日本" }] },
+        isError: false,
+        options: { expanded: true, viewportWidth },
+      },
+      plainTheme,
+    );
+
+    expect(expanded).toBe(`✓ (read)\n${body}`);
+  });
+
   it("counts an emoji with a skin tone as two cells", () => {
     expect(wrapCells("👍🏽👍🏽ab", 4)).toEqual(["👍🏽👍🏽", "ab"]);
   });
