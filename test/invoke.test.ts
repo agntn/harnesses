@@ -1,7 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { getEventListeners } from "node:events";
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { execFileSync } from "node:child_process";
+import { ChildProcess, execFileSync } from "node:child_process";
+import { channel } from "node:diagnostics_channel";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { getHarness, registerHarness } from "../src/index.ts";
@@ -921,6 +922,35 @@ describe("Codex stream folding", () => {
   });
 });
 
+function timeOutAfterOutput(harness: Harness, output: string) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+
+  const children = channel("child_process");
+  function observe(message: unknown) {
+    if (!message || typeof message !== "object" || !("process" in message)) return;
+    const child = message.process;
+    if (!(child instanceof ChildProcess)) return;
+    child.once("spawn", () => {
+      vi.advanceTimersByTime(100);
+      let remaining = output.length;
+      child.stdout?.on("data", (chunk: string) => {
+        remaining -= chunk.length;
+        if (remaining === 0) vi.advanceTimersByTime(300);
+      });
+    });
+  }
+
+  children.subscribe(observe);
+  try {
+    return harness.invoke("x", { tools: true, timeoutMs: 400, signal: AbortSignal.timeout(3000) });
+  } finally {
+    children.unsubscribe(observe);
+  }
+}
+
 describe("streamed Codex invocation", () => {
   const script = `process.stdout.write(${JSON.stringify(CODEX_STREAM_START)}); setTimeout(() => {}, 60000);`;
 
@@ -934,7 +964,7 @@ describe("streamed Codex invocation", () => {
   }
 
   it("keeps the messages and the session id written before a timeout", async () => {
-    const result = await new StreamingCodex().invoke("x", { tools: true, timeoutMs: 400 });
+    const result = await timeOutAfterOutput(new StreamingCodex(), CODEX_STREAM_START);
 
     expect(result).toMatchObject({ timedOut: true, exitCode: null, stdout: "Reading it.\n" });
     expect(result.stderr).toBe("session id: 01a22e0d-b8f1-7ed0-ab78-0c9429a1e517\n");
@@ -957,12 +987,11 @@ describe("streamed invocation", () => {
   }
 
   it("keeps the text written before a timeout, with the time since the last output", async () => {
-    const result = await new StreamingClaude().invoke("x", { tools: true, timeoutMs: 400 });
+    const result = await timeOutAfterOutput(new StreamingClaude(), CLAUDE_STREAM_START);
 
     expect(result).toMatchObject({ timedOut: true, exitCode: null, stdout: "Rivers flow.\n" });
     expect(result.args).toContain("stream-json");
-    expect(result.idleMs).toBeGreaterThan(0);
-    expect(result.idleMs).toBeLessThanOrEqual(400);
+    expect(result.idleMs).toBe(300);
   });
 
   it("leaves structured runs unstreamed", async () => {
