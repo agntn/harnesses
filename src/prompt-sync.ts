@@ -49,6 +49,8 @@ export interface PromptSyncTargetResult {
   readonly id: string;
   readonly path?: string;
   readonly format?: PromptTemplateSyncTarget["format"];
+  /** A working link doesn't mean the slash command runs the prompt. */
+  readonly warnings?: readonly { readonly prompt: string; readonly builtin: string }[];
   /** Outcome for a Markdown destination, which is one link to the whole source directory. */
   readonly action?: PromptSyncAction;
   /** Backup path, skip reason, or a check-mode note. */
@@ -302,6 +304,36 @@ function pruneGeminiTarget(
     });
 }
 
+/** OMP 18.20.0's builtin-registry reserves aliases too, before it looks at prompts. */
+const OMP_BUILTINS =
+  `security settings setup plan plan-review vibe goal guided-goal loop queue model switch fast slow
+  skillful extended-context computer ratchet prewalk modelpreset effort advisor export trace dump
+  share collab join leave browser copy open todo session jobs usage stats changelog hotkeys tools
+  context extensions agents git local hub branch fork tree login logout mcp ssh new fresh clear
+  delete compact shake handoff resume pin unpin btw tan omfg cleanse retry debug memory rename move
+  wt add-dir remove-dir dirs exit restart marketplace plugins reload-plugins skills force live record
+  pause forget-approvals quit`.split(/\s+/u);
+const OMP_ALIASES: Record<string, string> = {
+  providers: "setup",
+  models: "model",
+  status: "extensions",
+  subagents: "hub",
+  rewind: "branch",
+  worktree: "wt",
+  plugin: "plugins",
+  q: "quit",
+};
+
+function ompWarnings(templates: readonly PromptTemplate[]) {
+  const warnings = [];
+  for (const { name } of templates) {
+    const alias = Object.hasOwn(OMP_ALIASES, name) ? OMP_ALIASES[name] : undefined;
+    const builtin = alias ?? (OMP_BUILTINS.includes(name) ? name : undefined);
+    if (builtin !== undefined) warnings.push({ prompt: name, builtin });
+  }
+  return warnings.length ? { warnings } : {};
+}
+
 function syncTarget(
   harness: Harness,
   prompts: Readonly<{ templates: readonly PromptTemplate[]; sourceDir: string }>,
@@ -333,6 +365,7 @@ function syncTarget(
       path: targetDir,
       format: resolved.format,
       ...syncDirectoryLink({ kind: "prompts", id: harness.id, targetDir, sourceDir }, options),
+      ...(harness.id === "omp" ? ompWarnings(templates) : {}),
       templates: [],
     };
   }
