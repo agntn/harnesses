@@ -69,6 +69,26 @@ function withoutXdgData<T>(body: () => T): T {
 }
 
 describe("syncPromptTemplates", () => {
+  it("reports OMP commands and aliases even when the link needs no work", () => {
+    withoutXdgData(() => {
+      const { homeDir, sourceDir } = fixture();
+      for (const name of ["goal", "models", "solve", "constructor"]) {
+        writeFileSync(join(sourceDir, `${name}.md`), name);
+      }
+      const harnesses = [getHarness("omp"), getHarness("pi")];
+      const warnings = [
+        { prompt: "goal", builtin: "goal" },
+        { prompt: "models", builtin: "model" },
+      ];
+      for (const check of [true, false, false]) {
+        const { targets } = syncPromptTemplates(harnesses, check, { homeDir, platform: "linux" });
+        expect(targets[0]).toMatchObject({ warnings, templates: [] });
+        expect(targets[1]).not.toHaveProperty("warnings");
+      }
+      expect(readFileSync(join(homeDir, ".omp/agent/prompts/models.md"), "utf8")).toBe("models");
+    });
+  });
+
   it("links the Markdown destination directory to the canonical source", () => {
     withoutXdgData(() => {
       const { homeDir, sourceDir } = fixture();

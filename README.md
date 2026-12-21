@@ -170,6 +170,8 @@ harnesses prompts sync --check
 harnesses prompts sync
 ```
 
+`harnesses prompts sync omp --check --json` lists clashes in `targets[0].warnings`. A perfectly linked `models.md` still opens OMP's model picker. Rename the prompt, not the link.
+
 For a Markdown harness, the whole prompt directory becomes one symlink to that
 directory, so a template added through any harness shows up in all of them.
 Gemini gets generated TOML commands, with `$ARGUMENTS` translated to `{{args}}`,
