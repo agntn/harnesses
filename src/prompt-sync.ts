@@ -304,16 +304,18 @@ function pruneGeminiTarget(
     });
 }
 
-/** OMP 18.20.0's builtin-registry reserves aliases too, before it looks at prompts. */
-const OMP_BUILTINS =
+/** OMP 18.20.0 checks built-ins before it looks at prompts. */
+export const OMP_BUILTINS: readonly string[] =
   `security settings setup plan plan-review vibe goal guided-goal loop queue model switch fast slow
   skillful extended-context computer ratchet prewalk modelpreset effort advisor export trace dump
   share collab join leave browser copy open todo session jobs usage stats changelog hotkeys tools
   context extensions agents git local hub branch fork tree login logout mcp ssh new fresh clear
-  delete compact shake handoff resume pin unpin btw tan omfg cleanse retry debug memory rename move
+  delete compact shake handoff seance resume pin unpin btw tan omfg cleanse retry debug memory rename move
   wt add-dir remove-dir dirs exit restart marketplace plugins reload-plugins skills force live record
   pause forget-approvals quit`.split(/\s+/u);
-const OMP_ALIASES: Record<string, string> = {
+
+/** An alias claims the name just like a command does. */
+export const OMP_ALIASES: Readonly<Record<string, string>> = {
   providers: "setup",
   models: "model",
   status: "extensions",
