@@ -1,5 +1,7 @@
+import assert from "node:assert/strict";
 import {
   existsSync,
+  globSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -12,9 +14,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parse as parseToml } from "smol-toml";
+import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { getHarness, syncPromptTemplates } from "../src/index.ts";
+import { OMP_ALIASES, OMP_BUILTINS } from "../src/prompt-sync.ts";
 
 // Rename failures by destination directory, standing in for a mount point.
 const renameErrors = vi.hoisted(() => new Map<string, string>());
@@ -68,17 +73,81 @@ function withoutXdgData<T>(body: () => T): T {
   }
 }
 
+/* Loading the registry would start pulling Bun modules into Node. */
+function installedOmpSpecs() {
+  const entry = fileURLToPath(
+    import.meta.resolve("@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry"),
+  );
+  const cwd = dirname(entry);
+  const files = globSync("*.ts", { cwd }).map((file) => join(cwd, file));
+  const program = ts.createProgram(files, {
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noResolve: true,
+    noLib: true,
+    types: [],
+  });
+  const checker = program.getTypeChecker();
+  const registry = checker.resolveName(
+    "BUILTIN_SLASH_COMMAND_REGISTRY",
+    program.getSourceFile(entry),
+    ts.SymbolFlags.Value,
+    false,
+  )?.valueDeclaration;
+  assert.ok(registry && ts.isVariableDeclaration(registry) && registry.initializer);
+  const root = registry.initializer;
+  const specs: ts.Type[] = [];
+  function visit(node = root): void {
+    if (ts.isSpreadElement(node)) return visit(node.expression);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.forEach(visit);
+    if (ts.isIdentifier(node)) {
+      const symbol = checker.getSymbolAtLocation(node);
+      assert.ok(symbol, `Unknown OMP command reference: ${node.text}`);
+      const target =
+        symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+      const declaration = target.valueDeclaration;
+      assert.ok(
+        declaration && ts.isVariableDeclaration(declaration) && declaration.initializer,
+        `Can't resolve ${node.text} in OMP's registry`,
+      );
+      return visit(declaration.initializer);
+    }
+    assert.ok(ts.isObjectLiteralExpression(node), `Unexpected OMP spec: ${node.getText()}`);
+    specs.push(checker.getTypeAtLocation(node));
+  }
+  visit();
+  return specs;
+}
+
+function installedOmpCommands() {
+  const commands = new Map<string, string>();
+  for (const spec of installedOmpSpecs()) {
+    const name = spec.getProperty("name")?.valueDeclaration;
+    assert.ok(name && ts.isPropertyAssignment(name) && ts.isStringLiteral(name.initializer));
+    const builtin = name.initializer.text;
+    commands.set(builtin, builtin);
+    const aliases = spec.getProperty("aliases")?.valueDeclaration;
+    if (!aliases) continue;
+    assert.ok(ts.isPropertyAssignment(aliases) && ts.isArrayLiteralExpression(aliases.initializer));
+    for (const alias of aliases.initializer.elements) {
+      assert.ok(ts.isStringLiteral(alias));
+      commands.set(alias.text, builtin);
+    }
+  }
+  return commands;
+}
+
 describe("syncPromptTemplates", () => {
   it("reports OMP commands and aliases even when the link needs no work", () => {
     withoutXdgData(() => {
       const { homeDir, sourceDir } = fixture();
-      for (const name of ["goal", "models", "solve", "constructor"]) {
+      for (const name of ["goal", "models", "seance", "solve", "constructor"]) {
         writeFileSync(join(sourceDir, `${name}.md`), name);
       }
       const harnesses = [getHarness("omp"), getHarness("pi")];
       const warnings = [
         { prompt: "goal", builtin: "goal" },
         { prompt: "models", builtin: "model" },
+        { prompt: "seance", builtin: "seance" },
       ];
       for (const check of [true, false, false]) {
         const { targets } = syncPromptTemplates(harnesses, check, { homeDir, platform: "linux" });
@@ -86,6 +155,29 @@ describe("syncPromptTemplates", () => {
         expect(targets[1]).not.toHaveProperty("warnings");
       }
       expect(readFileSync(join(homeDir, ".omp/agent/prompts/models.md"), "utf8")).toBe("models");
+    });
+  });
+
+  it("warns exactly for the names reserved by the installed OMP registry", () => {
+    const registry = installedOmpCommands();
+    const portable = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
+    const expected = [...registry]
+      .filter(([name]) => portable.test(name))
+      .map(([prompt, builtin]) => ({ prompt, builtin }))
+      .sort((a, b) => a.prompt.localeCompare(b.prompt));
+
+    withoutXdgData(() => {
+      const { homeDir, sourceDir } = fixture();
+      /** Try stale names too, in case OMP gave one back. */
+      const names = new Set([...registry.keys(), ...OMP_BUILTINS, ...Object.keys(OMP_ALIASES)]);
+      for (const name of names) {
+        if (portable.test(name)) writeFileSync(join(sourceDir, `${name}.md`), name);
+      }
+      const { targets } = syncPromptTemplates([getHarness("omp")], true, {
+        homeDir,
+        platform: "linux",
+      });
+      expect(targets[0]?.warnings).toEqual(expected);
     });
   });
 
