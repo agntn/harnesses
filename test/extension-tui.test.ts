@@ -255,6 +255,21 @@ describe("Pi and OMP extension renderers", () => {
     }
   });
 
+  it.each(["mcp", "agents", "prompts", "skills"])(
+    "keeps the %s sync preview in Pi and OMP's 200-byte catalog",
+    (kind) => {
+      const name = `harnesses_${kind}_sync`;
+      const pi = tool(piTools, name);
+      const omp = tool(ompTools, name);
+      for (const text of [pi.promptSnippet, omp.description]) {
+        if (typeof text !== "string") throw new TypeError(`Missing summary for ${name}`);
+        const line = text.split("\n", 1)[0] ?? "";
+        expect(line).toContain("check: true");
+        expect(Buffer.byteLength(line)).toBeLessThanOrEqual(200);
+      }
+    },
+  );
+
   it("keeps OMP approvals and leaves the load mode to OMP", () => {
     for (const [name, approval] of Object.entries(HARNESS_TOOL_APPROVALS)) {
       const registered = tool(ompTools, name);

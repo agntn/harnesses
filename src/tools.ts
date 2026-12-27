@@ -21,6 +21,18 @@ async function loadOperations(signal?: AbortSignal): Promise<ToolOperations> {
   return operations;
 }
 
+/**
+ * OMP falls back to the first description line when the adapter omits the summary.
+ *
+ * @param action - What sync writes by default.
+ * @param details - What gets replaced, kept or backed up.
+ * @returns {{ snippet: string; description: string }} The catalog line and the full description.
+ */
+function syncDescription(action: string, details: string) {
+  const snippet = `${action}, or pass check: true to preview changes without writing files.`;
+  return { snippet, description: `${snippet}\n${details}` };
+}
+
 /** The eleven harnesses tools, in `tools/list` order. */
 export const harnessesTools = [
   defineTool({
@@ -120,8 +132,10 @@ export const harnessesTools = [
   defineTool({
     name: "harnesses_mcp_sync",
     title: "Harnesses MCP Sync",
-    description:
-      "Reset every harness's user-scope MCP config to exactly the master list from ~/.config/agntn/mcp.jsonc: servers are added, replaced, and extras removed unless the list's keep names them for that harness. Excluded harnesses keep their own servers. A server's own excludes replaces the global one, and master names a harness is excluded from are withdrawn from it. Pass check to only report.",
+    ...syncDescription(
+      "Reset user MCP configs across harnesses to match ~/.config/agntn/mcp.jsonc",
+      "Sync adds or replaces servers and removes extras unless keep lists them for that harness. Excluded harnesses keep their own servers. A server's excludes overrides the global list. Sync removes that server from harnesses it excludes.",
+    ),
     effect: "destructive",
     idempotent: true,
     input: schemas.mcpSync,
@@ -139,8 +153,10 @@ export const harnessesTools = [
   defineTool({
     name: "harnesses_agents_sync",
     title: "Harnesses Agents Sync",
-    description:
-      "Link every harness's global instructions file and declared companions to the master bundle, so edits made through any harness land in one place. Diverged copies are backed up and relinked. Pass check to only report.",
+    ...syncDescription(
+      "Link global instructions and companion files across harnesses to the master bundle",
+      "Edits through any harness land in one place. Sync backs up diverged copies before relinking them.",
+    ),
     effect: "destructive",
     idempotent: true,
     input: schemas.agentsSync,
@@ -158,8 +174,10 @@ export const harnessesTools = [
   defineTool({
     name: "harnesses_prompts_sync",
     title: "Harnesses Prompts Sync",
-    description:
-      "Sync canonical Markdown prompt templates from the agntn XDG data directory into every supported harness. Each Markdown target directory becomes one link to the canonical directory; Gemini's directory holds only generated TOML. Anything else there is backed up first. Pass check to only report.",
+    ...syncDescription(
+      "Sync Markdown prompt templates across supported harnesses",
+      "Each Markdown target directory becomes one link to the templates in the agntn XDG data directory. Gemini gets generated TOML instead. Sync backs up anything else there first.",
+    ),
     effect: "destructive",
     idempotent: true,
     input: schemas.promptsSync,
@@ -177,8 +195,10 @@ export const harnessesTools = [
   defineTool({
     name: "harnesses_skills_sync",
     title: "Harnesses Skills Sync",
-    description:
-      "Link every harness's user-scope skills directory to the canonical skills directory in the agntn XDG data directory, so a skill added or edited through any harness lands in one place. Links to single skills in the source are replaced; anything else there is backed up first. Pass check to only report.",
+    ...syncDescription(
+      "Link user skills directories across harnesses to the shared agntn skills directory",
+      "Edits land in the agntn XDG data directory. Sync replaces links to individual skills in the source and backs up anything else there first.",
+    ),
     effect: "destructive",
     idempotent: true,
     input: schemas.skillsSync,
