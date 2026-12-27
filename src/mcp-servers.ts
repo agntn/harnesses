@@ -37,6 +37,8 @@ export interface McpConfigListing {
   scope: McpConfigFile["scope"];
   format: McpConfigFile["format"];
   level: EvidenceLevel;
+  /** The registry won't edit this file through this harness, regardless of filesystem permissions. */
+  readOnly?: true;
   note?: string;
   exists: boolean;
   servers: McpServerConfig[];
@@ -709,6 +711,7 @@ function listingBase(entry: McpConfigFile, path: string): McpConfigListing {
     format: entry.format,
     level: entry.level,
     note: entry.note,
+    readOnly: entry.readOnly,
     exists: false,
     servers: [],
   });
@@ -1996,8 +1999,8 @@ function syncMcpTarget(sync: SyncContext): SyncTargetResult {
 }
 
 /**
- * Resets each harness's user-scope MCP config to exactly the master list:
- * missing servers are added, drifted ones replaced, and servers absent from
+ * Syncs writable user configs and skips harnesses without one.
+ * Missing servers are added, drifted ones replaced, and servers absent from
  * the master are removed unless its `keep` names them for that harness. A
  * server's own `excludes` replaces the global one for that server. The
  * master file is the single source of truth, exceptions included. `check`

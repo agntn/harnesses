@@ -126,6 +126,7 @@ describe("listMcpServers", () => {
     expect(listMcpServers(getHarness("devin"), dirs)).toMatchObject([
       {
         scope: "user",
+        readOnly: true,
         servers: [
           { name: "probe", command: "node", args: ["p.js"], transport: "stdio", enabled: false },
         ],
@@ -299,6 +300,9 @@ describe("listMcpServers", () => {
       ["project", join(projectDir, "mcp.json")],
       ["project", join(dirs.projectRoot, ".mcp.json")],
     ]);
+    expect(listings[0]).not.toHaveProperty("readOnly");
+    expect(listings[1]).not.toHaveProperty("readOnly");
+    expect(listings[2]?.readOnly).toBe(true);
     expect(listings[0]?.servers).toEqual([
       {
         name: "registries",
@@ -451,6 +455,22 @@ describe("listMcpServers", () => {
 });
 
 describe("mcpList", () => {
+  it("keeps Devin's read-only marker when a name filter retains an unreadable config", () => {
+    const { homeDir } = fixtureDirs();
+    vi.stubEnv("XDG_CONFIG_HOME", homeDir);
+    mkdirSync(join(homeDir, "devin"));
+    writeFileSync(join(homeDir, "devin", "mcp_config.json"), "{");
+
+    const { details } = mcpList("devin", "probe");
+    if (!("harnesses" in details)) throw new Error("Expected an MCP listing");
+    const user = details.harnesses[0]?.configs.find((config) => config.scope === "user");
+    expect(user).toMatchObject({
+      readOnly: true,
+      exists: true,
+      error: "Unable to read or parse MCP config",
+    });
+  });
+
   it("redacts credentials at the tool boundary without changing config reads", () => {
     withMcpListFixture(() => {
       const secret = "issue-1-secret-sentinel";
