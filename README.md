@@ -137,7 +137,7 @@ That's most of it, really. `getHarness` wants an exact id. `detectHarness` uses 
 
 ### MCP servers
 
-One list in `~/.config/agntn/mcp.jsonc`, every harness synced to it:
+Sync writable user configs from `~/.config/agntn/mcp.jsonc`:
 
 ```jsonc
 {
@@ -149,7 +149,9 @@ One list in `~/.config/agntn/mcp.jsonc`, every harness synced to it:
 ```
 
 ```ts
-import { getHarness, syncMcpServers } from "@agntn/harnesses";
+import { getHarness, listMcpServers, syncMcpServers } from "@agntn/harnesses";
+
+listMcpServers(getHarness("devin"))[0]?.readOnly; // true, leave edits to Devin CLI
 
 syncMcpServers([getHarness("codex")]).targets[0]?.results;
 // [{ name: "harnesses", action: "added" }, { name: "node_repl", action: "kept" }]

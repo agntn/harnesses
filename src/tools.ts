@@ -100,7 +100,7 @@ export const harnessesTools = [
     name: "harnesses_mcp_list",
     title: "Harnesses MCP List",
     description:
-      "List the MCP servers configured in each harness's config files, normalized across dialects. Omit id to scan every harness. Pass name to find one server without reading every listing.",
+      "List MCP servers by config file. A file marked readOnly is never edited through that harness. Omit id to scan every harness. Pass name to find one server.",
     snippet: "Use harnesses_mcp_list to see which MCP servers each coding harness has configured.",
     effect: "read",
     input: schemas.mcpList,
@@ -133,7 +133,7 @@ export const harnessesTools = [
     name: "harnesses_mcp_sync",
     title: "Harnesses MCP Sync",
     ...syncDescription(
-      "Sync user MCP configs with ~/.config/agntn/mcp.jsonc, including removals from excluded harnesses",
+      "Sync writable user MCP configs with ~/.config/agntn/mcp.jsonc, including removals from excluded harnesses",
       "Sync adds or replaces servers and removes extras unless keep lists them for that harness. Globally excluded harnesses keep their own servers but lose servers on the master list. A server's own excludes replaces the global list for that server, so an empty array lets it back in everywhere.",
     ),
     effect: "destructive",
@@ -141,7 +141,7 @@ export const harnessesTools = [
     input: schemas.mcpSync,
     cli: {
       command: "mcp-servers sync",
-      description: "Reset harness configs to the master list from ~/.config/agntn/mcp.jsonc",
+      description: "Reset writable user configs to the master list from ~/.config/agntn/mcp.jsonc",
       positional: ["id"],
       plain: ["id"],
     },
