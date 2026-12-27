@@ -89,6 +89,58 @@ function nestedRecord(
 }
 
 describe("listMcpServers", () => {
+  it("reads Devin's user, shared and local servers without folding SSE into HTTP", () => {
+    const dirs = fixtureDirs();
+    const config = join(dirs.homeDir, "xdg");
+    vi.stubEnv("XDG_CONFIG_HOME", config);
+    const user = join(config, "devin");
+    const project = join(dirs.projectRoot, ".devin");
+    mkdirSync(user, { recursive: true });
+    mkdirSync(project);
+    writeFileSync(
+      join(user, "mcp_config.json"),
+      JSON.stringify({
+        mcpServers: {
+          probe: { command: "node", args: ["p.js"], transport: "stdio", disabled: true },
+        },
+      }),
+    );
+    writeFileSync(
+      join(project, "mcp_config.json"),
+      JSON.stringify({
+        mcpServers: { shared: { url: "https://example.com/mcp", transport: "http" } },
+      }),
+    );
+    writeFileSync(
+      join(project, "mcp_config.local.json"),
+      JSON.stringify({
+        mcpServers: { local: { url: "https://example.com/sse", transport: "sse" } },
+      }),
+    );
+
+    for (const scope of ["user", "project"] as const) {
+      expect(() => removeMcpServer(getHarness("devin"), "probe", { ...dirs, scope })).toThrow(
+        /read-only/,
+      );
+    }
+    expect(listMcpServers(getHarness("devin"), dirs)).toMatchObject([
+      {
+        scope: "user",
+        servers: [
+          { name: "probe", command: "node", args: ["p.js"], transport: "stdio", enabled: false },
+        ],
+      },
+      {
+        scope: "project",
+        servers: [{ name: "shared", transport: "http", url: "https://example.com/mcp" }],
+      },
+      {
+        scope: "project",
+        servers: [{ name: "local", transport: "sse", url: "https://example.com/sse" }],
+      },
+    ]);
+  });
+
   it("normalizes the standard JSON dialect", () => {
     const dirs = fixtureDirs();
     writeFileSync(
@@ -1550,6 +1602,21 @@ describe("syncMcpServers", () => {
     } finally {
       if (previousXdg !== undefined) process.env.XDG_CONFIG_HOME = previousXdg;
     }
+  });
+
+  it("leaves Devin's files to the CLI and keeps syncing other harnesses", () => {
+    const dirs = fixtureDirs();
+    vi.stubEnv("XDG_CONFIG_HOME", undefined);
+    writeMaster(dirs.homeDir, master);
+    const path = join(dirs.homeDir, ".config", "devin", "mcp_config.json");
+    mkdirSync(dirname(path));
+    const original = '{"mcpServers":{"private":{"command":"local"}}}';
+    writeFileSync(path, original);
+
+    const { targets } = syncMcpServers([getHarness("devin"), getHarness("claude")], dirs);
+    expect(targets.find((target) => target.id === "devin")?.skipped).toContain("read-only");
+    expect(readFileSync(path, "utf8")).toBe(original);
+    expect(targetResults(targets, "claude")).toContainEqual({ name: "probe", action: "added" });
   });
 
   it("replaces a drifted server and skips harnesses without a user config", () => {

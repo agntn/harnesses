@@ -268,10 +268,12 @@ export interface McpConfigFile extends PathCandidate {
    * is the standard family with HTTP headers under `http_headers`, "vibe" is an
    * array of tables that name themselves, headers under `auth`, no sse, and
    * "hermes" is the family without `type`, sse spelled `transport: sse`.
+   * Devin CLI writes `transport` and `disabled` in all three files.
    */
   dialect:
     | "standard"
     | "codex"
+    | "devin"
     | "hermes"
     | "antigravity"
     | "mastracode"
