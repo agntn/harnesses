@@ -12,6 +12,7 @@ export type HarnessId =
   | "kilo"
   | "opencode"
   | "cursor"
+  | "devin"
   | "dsh"
   | "freebuff"
   | "github-copilot"

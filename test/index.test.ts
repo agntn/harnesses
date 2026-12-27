@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vite-plus/test";
 import {
   getAllHarnesses,
@@ -39,6 +39,7 @@ describe("@agntn/harnesses", () => {
       "claude",
       "codex",
       "cursor",
+      "devin",
       "dsh",
       "freebuff",
       "gemini",
@@ -256,6 +257,38 @@ describe("@agntn/harnesses", () => {
     expect(paths.skills.map((entry) => entry.path)).toContain("/home/test/.agents/skills/");
   });
 
+  it("moves Devin's Linux database and config without moving shared skills", () => {
+    vi.stubEnv("XDG_CONFIG_HOME", "/config");
+    vi.stubEnv("XDG_DATA_HOME", "/data");
+    const devin = getHarness("devin");
+    const paths = devin.resolve({ homeDir: "/home/test", platform: "linux" });
+    expect(paths.config[0]?.path).toBe(join("/config", "devin", "config.json"));
+    expect(paths.sessions[0]?.path).toBe(join("/data", "devin", "cli", "sessions.db"));
+    expect(paths.skills.map(({ path }) => path)).toEqual([
+      join("/config", "devin", "skills/"),
+      join("/config", "cognition", "skills/"),
+      "/home/test/.agents/skills/",
+      ".devin/skills/",
+      ".cognition/skills/",
+      ".agents/skills/",
+    ]);
+    expect(devin.resolve({ platform: "win32" }).sessions).toEqual([]);
+    expect(devin.buildInvocation("x")).toBeNull();
+  });
+
+  it("does not mistake shared agent skills for a Devin project", () => {
+    const root = mkdtempSync(join(tmpdir(), "harnesses-devin-"));
+    try {
+      mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+      const devin = getHarness("devin");
+      expect(devin.detectProject(root)).toBe(false);
+      mkdirSync(join(root, ".devin", "skills"), { recursive: true });
+      expect(devin.detectProject(root)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("should use uniform xdg paths for opencode across platforms", () => {
     vi.stubEnv("XDG_CONFIG_HOME", undefined);
     vi.stubEnv("XDG_DATA_HOME", undefined);
@@ -389,6 +422,7 @@ describe("@agntn/harnesses", () => {
       claude: { audio: false, video: false },
       codex: { audio: false, video: false },
       cursor: { audio: false, video: false },
+      devin: { audio: false, video: false },
       dsh: { audio: false, video: false },
       freebuff: { audio: false, video: false },
       gemini: { audio: true, video: false },
@@ -479,6 +513,27 @@ describe("@agntn/harnesses", () => {
 
         rmSync(join(root, "codex"));
         expect(getHarness("codex").version).toBeNull();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "reads Devin's version before the build hash",
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), "harnesses-devin-version-"));
+      try {
+        writeFileSync(
+          join(root, "devin"),
+          "#!/bin/sh\n[ \"$1\" = --version ] && echo 'devin 3000.11.234 (92c83011d113)'\n",
+          { mode: 0o755 },
+        );
+        vi.stubEnv("PATH", `${root}${delimiter}${process.env.PATH}`);
+        expect(await getHarness("devin").probe()).toEqual({
+          installed: true,
+          version: "3000.11.234",
+        });
       } finally {
         rmSync(root, { recursive: true, force: true });
       }

@@ -1,7 +1,6 @@
-import { join } from "node:path";
-import { Harness } from "../harness.ts";
-import { resolvePathTemplate } from "../resolve.ts";
-import type { AvailableModel, PathCandidate, ResolveOptions } from "../types.ts";
+import type { Harness } from "../harness.ts";
+import type { AvailableModel } from "../types.ts";
+import { XdgHarness } from "../xdg-harness.ts";
 
 /**
  * Splits each `opencode models` or `kilo models` row at its first slash.
@@ -23,7 +22,7 @@ export function parseOpenCodeModels(stdout: string, harness: string): AvailableM
     });
 }
 
-export default class OpenCode extends Harness {
+export default class OpenCode extends XdgHarness {
   readonly id = "opencode";
   readonly name = "OpenCode CLI";
   readonly binaries = ["opencode"];
@@ -51,24 +50,6 @@ export default class OpenCode extends Harness {
       relocates: ["sessions"],
     },
   ];
-
-  override resolveCandidates<T extends PathCandidate>(
-    entries: readonly T[],
-    options: ResolveOptions = {},
-  ): T[] {
-    const resolved = super.resolveCandidates(entries, options);
-    for (const entry of resolved) {
-      for (const { variable, path } of this.envOverrides) {
-        const root = process.env[variable];
-        if (!root) continue;
-        const prefix = `${resolvePathTemplate(path, options)}/`;
-        if (!entry.path.startsWith(prefix)) continue;
-        entry.path = join(root, entry.path.slice(prefix.length));
-        break;
-      }
-    }
-    return resolved;
-  }
 
   readonly config: Harness["config"] = [
     {

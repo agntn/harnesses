@@ -3,6 +3,7 @@ import Antigravity from "./antigravity.ts";
 import Claude from "./claude.ts";
 import Codex from "./codex.ts";
 import Cursor from "./cursor.ts";
+import Devin from "./devin.ts";
 import Dsh from "./dsh.ts";
 import Freebuff from "./freebuff.ts";
 import Gemini from "./gemini.ts";
@@ -27,6 +28,7 @@ export const harnesses: HarnessConstructor[] = [
   Claude,
   Codex,
   Cursor,
+  Devin,
   Freebuff,
   Gemini,
   GitHubCopilot,

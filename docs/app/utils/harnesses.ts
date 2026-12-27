@@ -30,6 +30,11 @@ const PRESENTATION: Record<string, { icon: string; short: string; blurb: string 
     short: "Cursor",
     blurb: "cursor-agent is the CLI. Scans Claude and Codex skills directories on its own.",
   },
+  devin: {
+    icon: "i-lucide-terminal",
+    short: "Devin",
+    blurb: "One SQLite database on Linux, even though devin list only shows the current directory.",
+  },
   dsh: {
     icon: "i-simple-icons-deepseek",
     short: "DSH",
