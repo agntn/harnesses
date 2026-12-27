@@ -1687,7 +1687,9 @@ describe("syncMcpServers", () => {
         dirs,
       );
       writeMaster(dirs.homeDir, masterBody(["claude"]));
+      const preview = syncMcpServers([getHarness("claude")], { ...dirs, check: true });
       const report = syncMcpServers([getHarness("claude")], dirs);
+      expect(preview.targets).toEqual(report.targets);
 
       const claude = report.targets.find((t) => t.id === "claude");
       expect(claude?.excluded).toBe(true);

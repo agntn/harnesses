@@ -133,8 +133,8 @@ export const harnessesTools = [
     name: "harnesses_mcp_sync",
     title: "Harnesses MCP Sync",
     ...syncDescription(
-      "Reset user MCP configs across harnesses to match ~/.config/agntn/mcp.jsonc",
-      "Sync adds or replaces servers and removes extras unless keep lists them for that harness. Excluded harnesses keep their own servers. A server's excludes overrides the global list. Sync removes that server from harnesses it excludes.",
+      "Sync user MCP configs with ~/.config/agntn/mcp.jsonc, including removals from excluded harnesses",
+      "Sync adds or replaces servers and removes extras unless keep lists them for that harness. Globally excluded harnesses keep their own servers but lose servers on the master list. A server's own excludes replaces the global list for that server, so an empty array lets it back in everywhere.",
     ),
     effect: "destructive",
     idempotent: true,

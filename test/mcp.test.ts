@@ -133,6 +133,16 @@ describe("harnesses MCP server", () => {
     }
   });
 
+  it("warns about removals from excluded harnesses before the sync preview cuts off", async () => {
+    const client = await connectTestClient();
+    const { tools } = await client.listTools();
+    const sync = tools.find((tool) => tool.name === "harnesses_mcp_sync");
+    const line = sync?.description?.split("\n", 1)[0] ?? "";
+    expect(line).toMatch(/remov\w* .*excluded harnesses/);
+    expect(line).toContain("check: true");
+    expect(Buffer.byteLength(line)).toBeLessThanOrEqual(200);
+  });
+
   it("lists the run modes harnesses_run takes for each harness", async () => {
     const client = await connectTestClient();
 
