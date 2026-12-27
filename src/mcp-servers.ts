@@ -209,17 +209,22 @@ function standardTransport(
   return "stdio";
 }
 
-function normalizeStandard(name: string, raw: Readonly<Record<string, unknown>>): McpServerConfig {
+function normalizeStandard(
+  name: string,
+  raw: Readonly<Record<string, unknown>>,
+  dialect: McpConfigFile["dialect"] = "standard",
+): McpServerConfig {
   const url = standardUrl(raw);
   return compact({
     name,
-    transport: standardTransport(stringField(raw, "type"), url),
+    transport: standardTransport(stringField(raw, dialect === "devin" ? "transport" : "type"), url),
     command: stringField(raw, "command"),
     args: asStringArray(raw.args),
     env: asStringRecord(raw.env),
     url,
     headers: asStringRecord(raw.headers),
-    enabled: booleanField(raw, "enabled"),
+    enabled:
+      dialect === "devin" ? negated(booleanField(raw, "disabled")) : booleanField(raw, "enabled"),
   });
 }
 
@@ -401,7 +406,7 @@ function normalizeEntry(
   if (dialect === "prime") return normalizePrime(name, raw);
   if (dialect === "codex") return normalizeCodex(name, raw);
   if (dialect === "vibe") return normalizeVibe(name, raw);
-  return normalizeStandard(name, raw);
+  return normalizeStandard(name, raw, dialect);
 }
 
 function denormalizeAntigravity(server: McpServerConfig): Record<string, unknown> {
@@ -822,6 +827,9 @@ function writableConfig(
   const inScope = configs.filter(({ entry }) => entry.scope === scope && !entry.readOnly);
   const config = inScope.find(({ path }) => existsSync(path)) ?? inScope[0];
   if (!config) {
+    if (configs.some(({ entry }) => entry.scope === scope)) {
+      throw new Error(`Harness ${harness.id} has only read-only ${scope}-scope MCP configs`);
+    }
     throw new Error(`Harness ${harness.id} has no ${scope}-scope MCP config`);
   }
   if (scope === "project" && isUserPath(configs, config.path)) {
@@ -1949,9 +1957,11 @@ function ownServer(
 
 function syncMcpTarget(sync: SyncContext): SyncTargetResult {
   const { harness, master, options } = sync;
-  const hasUserConfig = harness.mcpConfigs.some((candidate) => candidate.scope === "user");
-  if (!hasUserConfig) {
-    return { id: harness.id, skipped: "no user-scope MCP config", results: [] };
+  if (!harness.mcpConfigs.some((entry) => entry.scope === "user" && !entry.readOnly)) {
+    const skipped = harness.mcpConfigs.some((entry) => entry.scope === "user")
+      ? "user-scope MCP config is read-only"
+      : "no user-scope MCP config";
+    return { id: harness.id, skipped, results: [] };
   }
 
   const target = writableConfig(harness, "user", options);

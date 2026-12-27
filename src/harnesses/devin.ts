@@ -59,6 +59,18 @@ export default class Devin extends XdgHarness {
   ];
   readonly commands: Harness["commands"] = [];
   readonly hooks: Harness["hooks"] = [];
+  override readonly mcpConfigs: Harness["mcpConfigs"] = [
+    { path: "~/.config/devin/mcp_config.json", scope: "user" as const },
+    { path: ".devin/mcp_config.json", scope: "project" as const },
+    { path: ".devin/mcp_config.local.json", scope: "project" as const },
+  ].map((entry) => ({
+    ...entry,
+    level: "inferred",
+    format: "json",
+    key: ["mcpServers"],
+    dialect: "devin",
+    readOnly: true,
+  }));
   readonly invocation = null;
   readonly detection = { envVars: [], projectMarkers: [".devin/skills", ".cognition/skills"] };
 }
