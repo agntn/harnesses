@@ -8,6 +8,7 @@ import {
   getHarness,
   listMcpServers,
   McpLimitError,
+  type McpServerConfig,
   McpTransportError,
   removeMcpServer,
   syncMcpServers,
@@ -103,6 +104,12 @@ function writeMaster(homeDir: string, servers: Readonly<Record<string, unknown>>
   const dir = join(homeDir, ".config", "agntn");
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "mcp.jsonc"), JSON.stringify({ mcpServers: servers }));
+}
+
+function pairs(count: number, value = "x"): Record<string, string> {
+  const entries: Record<string, string> = {};
+  for (let i = 0; i < count; i++) entries[String(i).padStart(255, "K")] = value;
+  return entries;
 }
 
 describe("OpenBot MCP servers in openbot.db", () => {
@@ -215,6 +222,61 @@ describe("OpenBot MCP servers in openbot.db", () => {
     expect(listMcpServers(openbot, options)[0]?.error).toMatch(/no projection_mcp_servers table/);
   });
 
+  it("stores both transports at OpenBot's field limits", () => {
+    const options = fixture();
+    createDatabase(options.database);
+    const long = "x".repeat(4096);
+    const url = "https://example.test/".padEnd(2048, "x");
+    const value = "v".repeat(8192);
+    const local = {
+      name: "local",
+      transport: "stdio",
+      command: long,
+      args: Array.from({ length: 64 }, () => long),
+      env: pairs(64, value),
+    } satisfies McpServerConfig;
+    const remote = {
+      name: "remote",
+      transport: "http",
+      url,
+      headers: pairs(32, value),
+    } satisfies McpServerConfig;
+
+    addMcpServer(openbot, local, options);
+    addMcpServer(openbot, remote, options);
+    expect(listMcpServers(openbot, options)[0]?.servers).toEqual([
+      { ...local, enabled: true },
+      { ...remote, enabled: true },
+    ]);
+  });
+
+  it("rejects oversized fields before replacing a working server", () => {
+    const options = fixture();
+    createDatabase(options.database);
+    insertRow(options.database, { name: "probe" });
+    const before = rows(options.database);
+    const key = "k".repeat(256);
+    const value = "v".repeat(8193);
+    const local = { name: "probe", transport: "stdio", command: "node" } as const;
+    const remote = { name: "probe", transport: "http", url: "https://example.test" } as const;
+    const servers: McpServerConfig[] = [
+      { ...local, command: "x".repeat(4097) },
+      { ...local, args: Array.from({ length: 65 }, () => "x") },
+      { ...local, args: ["ok", "x".repeat(4097)] },
+      { ...local, env: pairs(65) },
+      { ...local, env: { [key]: "x" } },
+      { ...local, env: { TOKEN: value } },
+      { ...remote, url: remote.url.padEnd(2049, "x") },
+      { ...remote, headers: pairs(33) },
+      { ...remote, headers: { [key]: "x" } },
+      { ...remote, headers: { Authorization: value } },
+    ];
+    for (const server of servers) {
+      expect(() => addMcpServer(openbot, server, options)).toThrow(McpLimitError);
+    }
+    expect(rows(options.database)).toEqual(before);
+  });
+
   it("refuses what OpenBot cannot hold before touching the table", () => {
     const options = fixture();
     createDatabase(options.database);
@@ -239,6 +301,36 @@ describe("OpenBot MCP servers in openbot.db", () => {
 });
 
 describe("syncMcpServers into OpenBot", () => {
+  it("checks expanded values without printing them or overwriting working rows", () => {
+    const options = fixture();
+    createDatabase(options.database);
+    insertRow(options.database, { name: "local", position: 0 });
+    insertRow(options.database, { name: "remote", position: 1 });
+    const before = rows(options.database);
+    vi.stubEnv("HARNESSES_TEST_TOKEN", "private".padEnd(8193, "x"));
+    writeMaster(options.homeDir, {
+      local: { command: "node", env: { TOKEN: "${HARNESSES_TEST_TOKEN}" } },
+      remote: { url: "https://example.test", headers: { Auth: "Bearer ${HARNESSES_TEST_TOKEN}" } },
+      valid: { command: "node" },
+    });
+
+    const check = syncMcpServers([openbot], { ...options, check: true });
+    expect(rows(options.database)).toEqual(before);
+    const report = syncMcpServers([openbot], options);
+    expect(report.targets[0]?.results).toEqual(check.targets[0]?.results);
+    expect(report.targets[0]?.results).toEqual([
+      { name: "local", action: "skipped", reason: expect.stringContaining("env value") as string },
+      {
+        name: "remote",
+        action: "skipped",
+        reason: expect.stringContaining("header value") as string,
+      },
+      { name: "valid", action: "added" },
+    ]);
+    expect(JSON.stringify(report.targets[0]?.results)).not.toContain("private");
+    expect(rows(options.database).slice(0, 2)).toEqual(before);
+  });
+
   it("resets the table to the master list and is idempotent", () => {
     const options = fixture();
     createDatabase(options.database);
