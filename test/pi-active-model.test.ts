@@ -62,6 +62,14 @@ it("refreshes the selected model without changing Pi's other prompt sections", a
   expect(started.systemPromptOptions.sections.other).toBe("Existing guidance");
   expect(started.messages).toEqual([]);
 
+  const forced = await runner.emitBeforeAgentStart(trigger, {
+    ...options,
+    forceSystemPrompt: "Keep this prompt.",
+  });
+  expect(forced.systemPromptOptions.forceSystemPrompt).toBe(
+    `Keep this prompt.\n\n<active_session_model>\n${guidance}\n</active_session_model>`,
+  );
+
   const systemMessage = {
     role: "system",
     content: "",
