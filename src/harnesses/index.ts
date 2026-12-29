@@ -17,6 +17,7 @@ import OpenBot from "./openbot.ts";
 import OpenCode from "./opencode.ts";
 import Pi from "./pi.ts";
 import PrimeAgent from "./prime-agent.ts";
+import Qoder from "./qoder.ts";
 import Vibe from "./vibe.ts";
 
 /**
@@ -41,6 +42,7 @@ export const harnesses: HarnessConstructor[] = [
   // env marker must be checked before Pi's.
   PrimeAgent,
   Pi,
+  Qoder,
   Vibe,
   Dsh,
   Hermes,

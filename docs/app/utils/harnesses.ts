@@ -102,6 +102,11 @@ const PRESENTATION: Record<string, { icon: string; short: string; blurb: string 
     blurb:
       "Pi fork with one Python REPL tool, flat JSONL sessions and model listing. No read-only mode.",
   },
+  qoder: {
+    icon: "i-lucide-terminal",
+    short: "Qoder",
+    blurb: "Four skill directories. Only two belong to Qoder.",
+  },
   vibe: {
     icon: "i-simple-icons-mistralai",
     short: "Vibe",
