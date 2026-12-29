@@ -13,6 +13,7 @@ export type HarnessId =
   | "opencode"
   | "cursor"
   | "devin"
+  | "droid"
   | "dsh"
   | "freebuff"
   | "github-copilot"

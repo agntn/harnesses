@@ -72,14 +72,14 @@ describe("docs site", () => {
     const spelled = /const WORDS = \[([^\]]*)\]/u.exec(read("docs/app/utils/format.ts"))?.[1] ?? "";
     const numbers = [...spelled.matchAll(/"(\w+)"/gu)].map((match) => match[1]?.toLowerCase());
     const counted = new RegExp(
-      `\\b(${numbers.join("|")})\\s+(?:(?:AI\\s+)?coding\\s+(?:agents|CLIs|harnesses)\\b|harnesses,|built-ins\\b)`,
+      `\\b(${numbers.join("|")}|\\d+)\\s+(?:(?:AI\\s+)?coding\\s+(?:agents|CLIs|harnesses)\\b|harnesses,|built-ins\\b)`,
       "giu",
     );
     const pages = readdirSync(resolve(root, "docs/content"), { recursive: true, encoding: "utf8" })
       .filter((path) => path.endsWith(".md"))
       .map((path) => `docs/content/${path}`);
-    const expected = numbers[listHarnesses().length];
-    expect(expected).toBeDefined();
+    const count = listHarnesses().length;
+    const expected = numbers[count] ?? String(count);
     let checked = 0;
     for (const path of ["README.md", "docs/nuxt.config.ts", "docs/app/app.config.ts", ...pages]) {
       for (const match of read(path).matchAll(counted)) {

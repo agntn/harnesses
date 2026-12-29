@@ -372,6 +372,22 @@ describe("normalized invocation", () => {
     });
   });
 
+  it("passes a flag-shaped Droid prompt as text and never adds an autonomy level", () => {
+    const droid = getHarness("droid");
+    expect(droid.buildInvocation("--version", { tools: true })).toEqual({
+      command: "droid",
+      args: ["exec", "--", "--version"],
+    });
+    expect(droid.buildInvocation("--version", { tools: true, structured: true })).toEqual({
+      command: "droid",
+      args: ["exec", "--output-format", "json", "--", "--version"],
+    });
+    for (const structured of [false, true]) {
+      expect(droid.buildInvocation("review", { structured })).toBeNull();
+      expect(droid.buildInvocation("review", { structured, readOnly: true })).toBeNull();
+    }
+  });
+
   it("runs Prime Agent only as a full agent, since 0.10.1 dropped --no-tools", () => {
     const primeAgent = getHarness("prime-agent");
 
