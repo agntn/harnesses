@@ -21,6 +21,7 @@ export type HarnessId =
   | "openbot"
   | "pi"
   | "prime-agent"
+  | "qoder"
   | "vibe";
 export type EvidenceLevel = "official" | "community" | "inferred";
 export type Platform = "linux" | "darwin" | "win32";

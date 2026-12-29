@@ -53,6 +53,7 @@ describe("@agntn/harnesses", () => {
       "opencode",
       "pi",
       "prime-agent",
+      "qoder",
       "vibe",
     ]);
     expect(listHarnesses().sort()).toEqual([...harnessIds].sort());
@@ -276,6 +277,31 @@ describe("@agntn/harnesses", () => {
     expect(devin.buildInvocation("x")).toBeNull();
   });
 
+  it("distinguishes Qoder sessions from diagnostic logs and shared skills from project markers", () => {
+    const root = mkdtempSync(join(tmpdir(), "harnesses-qoder-"));
+    try {
+      const qoder = getHarness("qoder");
+      const paths = qoder.resolve({ homeDir: root, platform: "linux" });
+      expect(qoder.binaries).toEqual(["qodercli"]);
+      expect(paths.sessions.map(({ path }) => path)).toEqual([
+        join(root, ".qoder/projects/<dash-encoded-cwd>/*.jsonl"),
+      ]);
+      expect(paths.config.map(({ path }) => path)).toEqual([
+        join(root, ".qoder/settings.json"),
+        ".qoder/settings.json",
+        ".qoder/settings.local.json",
+      ]);
+      expect(paths.skills.map(({ path }) => path)).toContain(".agents/skills/");
+      mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+      writeFileSync(join(root, "AGENTS.md"), "Shared instructions");
+      expect(qoder.detectProject(root)).toBe(false);
+      mkdirSync(join(root, ".qoder", "skills"), { recursive: true });
+      expect(qoder.detectProject(root)).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("does not mistake shared agent skills for a Devin project", () => {
     const root = mkdtempSync(join(tmpdir(), "harnesses-devin-"));
     try {
@@ -435,6 +461,7 @@ describe("@agntn/harnesses", () => {
       openbot: { audio: false, video: false },
       opencode: { audio: false, video: false },
       pi: { audio: false, video: false },
+      qoder: { audio: false, video: false },
       vibe: { audio: false, video: false },
       "prime-agent": { audio: false, video: false },
     });
