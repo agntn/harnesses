@@ -2,12 +2,16 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import { registerOmpTools, type OmpRenderers } from "@agntn/tools/omp";
+import {
+  registerOmpTools,
+  terminalRows,
+  type OmpRenderers,
+  type TerminalRows,
+} from "@agntn/tools/omp";
 
 import type * as HarnessToolList from "../../dist/tools.d.mts";
 import {
   harnessToolNames,
-  wrapCells,
   type HarnessToolName,
   type RenderedToolResult,
   type RenderOptions,
@@ -31,23 +35,18 @@ async function loadTools(): Promise<typeof HarnessToolList> {
 }
 
 /**
- * Plain rows, since OMP 19.2 took `Text` away.
+ * Expanded answers reserve two cells for the indent, so a resize needs a fresh draw.
  *
  * @param draw - Text at a width.
- * @returns {{ render: (width: number) => string[] }} Rows cached per width.
+ * @returns {TerminalRows} Rows cached per width.
  */
-function rows(draw: (width: number) => string): { render: (width: number) => string[] } {
-  let drawn = { width: Number.NaN, lines: [] as string[] };
+function rows(draw: (width: number) => string): TerminalRows {
+  let drawn: { width: number; lines: readonly string[] } | undefined;
   return {
     render(width: number) {
-      if (drawn.width !== width) {
-        const room = Math.max(1, Math.floor(width));
-        drawn = {
-          width,
-          lines: draw(width)
-            .split("\n")
-            .flatMap((line) => wrapCells(line, room)),
-        };
+      const room = Math.max(1, Math.floor(width));
+      if (drawn?.width !== room) {
+        drawn = { width: room, lines: terminalRows(draw(room)).render(room) };
       }
       return drawn.lines;
     },
@@ -60,7 +59,7 @@ export default async function harnessesExtension(pi: ExtensionAPI): Promise<void
   function statusRenderers(tool: HarnessToolName): OmpRenderers {
     return {
       renderCall(args: unknown, options: RenderOptions, theme: StatusTheme) {
-        return rows(() => renderToolCall({ tool, args, options }, theme));
+        return terminalRows(renderToolCall({ tool, args, options }, theme));
       },
       renderResult(result: RenderedToolResult, options: RenderOptions, theme: StatusTheme) {
         return rows((width) =>

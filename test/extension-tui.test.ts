@@ -294,7 +294,10 @@ describe("Pi and OMP extension renderers", () => {
   it("wraps an expanded OMP answer to the width it draws at", () => {
     const definition = tool(ompTools, "harnesses_info");
     if (typeof definition.renderResult !== "function") throw new TypeError("Missing renderResult");
-    const result = { content: [{ type: "text", text: "y".repeat(30) }], details: { id: "pi" } };
+    const result = {
+      content: [{ type: "text", text: "12345678↗⚙x\n\nnext" }],
+      details: { id: "pi" },
+    };
     const component: unknown = Reflect.apply(definition.renderResult, definition, [
       result,
       { expanded: true, isPartial: false },
@@ -306,9 +309,10 @@ describe("Pi and OMP extension renderers", () => {
 
     expect(Reflect.apply(component.render, component, [12])).toEqual([
       "✓ (read) pi",
-      `  ${"y".repeat(10)}`,
-      `  ${"y".repeat(10)}`,
-      `  ${"y".repeat(10)}`,
+      "  12345678↗⚙",
+      "  x",
+      "  ",
+      "  next",
     ]);
   });
 

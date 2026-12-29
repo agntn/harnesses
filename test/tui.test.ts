@@ -3,7 +3,6 @@ import {
   renderToolCall,
   renderToolResult,
   sanitizeTerminalText,
-  wrapCells,
 } from "../extensions/shared/tui.ts";
 
 const plainTheme = {};
@@ -202,19 +201,6 @@ describe("shared extension TUI", () => {
     );
 
     expect(expanded).toBe(`✓ (read)\n${body}`);
-  });
-
-  it("counts an emoji with a skin tone as two cells", () => {
-    expect(wrapCells("👍🏽👍🏽ab", 4)).toEqual(["👍🏽👍🏽", "ab"]);
-  });
-
-  it("carries colors over to the next row", () => {
-    const red = "\u001B[31m";
-    const reset = "\u001B[39m";
-    expect(wrapCells(`${red}abcdef${reset}g`, 4)).toEqual([
-      `${red}abcd\u001B[0m`,
-      `${red}ef${reset}g`,
-    ]);
   });
 
   it("stops reading content after the expanded body limit", () => {
