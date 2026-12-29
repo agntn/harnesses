@@ -35,6 +35,11 @@ const PRESENTATION: Record<string, { icon: string; short: string; blurb: string 
     short: "Devin",
     blurb: "One SQLite database on Linux, even though devin list only shows the current directory.",
   },
+  droid: {
+    icon: "i-lucide-bot",
+    short: "Droid",
+    blurb: "Factory's droid exec, in text or JSON. No extra autonomy just for asking a question.",
+  },
   dsh: {
     icon: "i-simple-icons-deepseek",
     short: "DSH",

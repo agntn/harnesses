@@ -40,6 +40,7 @@ describe("@agntn/harnesses", () => {
       "codex",
       "cursor",
       "devin",
+      "droid",
       "dsh",
       "freebuff",
       "gemini",
@@ -258,6 +259,23 @@ describe("@agntn/harnesses", () => {
     expect(paths.skills.map((entry) => entry.path)).toContain("/home/test/.agents/skills/");
   });
 
+  it("keeps Droid's local overrides beside their settings and its transcripts under sessions", () => {
+    const droid = getHarness("droid");
+    const paths = droid.resolve({ homeDir: "/home/test", platform: "linux" });
+    expect(paths.config.map(({ path }) => path)).toEqual([
+      join("/home/test", ".factory/settings.json"),
+      join("/home/test", ".factory/settings.local.json"),
+      ".factory/settings.json",
+      ".factory/settings.local.json",
+    ]);
+    expect(paths.sessions[0]?.path).toBe(
+      join("/home/test", ".factory/sessions/<dash-encoded-cwd>/*.jsonl"),
+    );
+    expect(paths.skills.map(({ path }) => path)).toContain(".factory/skills/");
+    expect(paths.instructions.map(({ path }) => path)).toContain("AGENTS.md");
+    expect(droid.resolve({ platform: "win32" }).sessions).toEqual([]);
+  });
+
   it("moves Devin's Linux database and config without moving shared skills", () => {
     vi.stubEnv("XDG_CONFIG_HOME", "/config");
     vi.stubEnv("XDG_DATA_HOME", "/data");
@@ -449,6 +467,7 @@ describe("@agntn/harnesses", () => {
       codex: { audio: false, video: false },
       cursor: { audio: false, video: false },
       devin: { audio: false, video: false },
+      droid: { audio: false, video: false },
       dsh: { audio: false, video: false },
       freebuff: { audio: false, video: false },
       gemini: { audio: true, video: false },

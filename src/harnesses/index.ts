@@ -4,6 +4,7 @@ import Claude from "./claude.ts";
 import Codex from "./codex.ts";
 import Cursor from "./cursor.ts";
 import Devin from "./devin.ts";
+import Droid from "./droid.ts";
 import Dsh from "./dsh.ts";
 import Freebuff from "./freebuff.ts";
 import Gemini from "./gemini.ts";
@@ -30,6 +31,7 @@ export const harnesses: HarnessConstructor[] = [
   Codex,
   Cursor,
   Devin,
+  Droid,
   Freebuff,
   Gemini,
   GitHubCopilot,
