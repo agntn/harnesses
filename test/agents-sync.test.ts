@@ -69,7 +69,11 @@ function requiredPath(target: Readonly<AgentTarget>): string {
 }
 
 describe("syncAgentsFiles", () => {
-  it("links OpenCode instructions and companions under XDG_CONFIG_HOME", () => {
+  it.each([
+    ["opencode", "opencode"],
+    ["mimo", "mimocode"],
+  ] as const)("links %s instructions and companions under XDG_CONFIG_HOME", (id, directory) => {
+    vi.stubEnv("MIMOCODE_HOME", undefined);
     const { homeDir } = fixture();
     const config = join(homeDir, "custom");
     vi.stubEnv("XDG_CONFIG_HOME", config);
@@ -80,12 +84,12 @@ describe("syncAgentsFiles", () => {
     writeFileSync(join(source, "rules.md"), "rules");
     writeFileSync(join(source, "agents.jsonc"), JSON.stringify({ companions: ["rules.md"] }));
 
-    const harness = getHarness("opencode");
-    const target = join(config, "opencode", "AGENTS.md");
+    const harness = getHarness(id);
+    const target = join(config, directory, "AGENTS.md");
     expect(syncAgentsFiles([harness], true, { homeDir }).targets[0]?.path).toBe(target);
     syncAgentsFiles([harness], false, { homeDir });
     expect(readlinkSync(target)).toBe(join(source, "AGENTS.md"));
-    expect(readlinkSync(join(config, "opencode", "rules.md"))).toBe(join(source, "rules.md"));
+    expect(readlinkSync(join(config, directory, "rules.md"))).toBe(join(source, "rules.md"));
   });
 
   it("links, repairs, adopts, and honors excludes", () => {

@@ -18,6 +18,7 @@ export type HarnessId =
   | "freebuff"
   | "github-copilot"
   | "mastracode"
+  | "mimo"
   | "omp"
   | "openbot"
   | "pi"

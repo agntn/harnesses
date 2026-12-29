@@ -13,6 +13,7 @@ import Grok from "./grok.ts";
 import Hermes from "./hermes.ts";
 import Kilo from "./kilo.ts";
 import MastraCode from "./mastracode.ts";
+import Mimo from "./mimo.ts";
 import Omp from "./omp.ts";
 import OpenBot from "./openbot.ts";
 import OpenCode from "./opencode.ts";
@@ -38,6 +39,7 @@ export const harnesses: HarnessConstructor[] = [
   Grok,
   Kilo,
   MastraCode,
+  Mimo,
   Omp,
   OpenCode,
   // Prime Agent is a Pi fork that still exports PI_CODING_AGENT, so its own

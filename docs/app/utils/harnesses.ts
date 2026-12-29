@@ -86,6 +86,11 @@ const PRESENTATION: Record<string, { icon: string; short: string; blurb: string 
     short: "OpenBot",
     blurb: "Desktop app that hosts CLI agents. One SQLite database and no headless mode.",
   },
+  mimo: {
+    icon: "i-lucide-folder-sync",
+    short: "MiMo",
+    blurb: "The command is mimo. The folder is mimocode, unless MIMOCODE_HOME says otherwise.",
+  },
   omp: {
     icon: "i-lucide-orbit",
     short: "OMP",
