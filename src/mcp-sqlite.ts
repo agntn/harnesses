@@ -25,7 +25,7 @@ const MAX_NAME_LENGTH = 80;
 /** Names OpenBot gives its own servers. A row under one of them never reaches an agent. */
 const RESERVED_NAMES: ReadonlySet<string> = new Set(["openbot", "openbot_browser", "computer_use"]);
 
-/** Thrown when a server breaks a limit of the target: a name it keeps, or a full list. */
+/** Thrown when the target reserves a name or can't fit a field or another server. */
 export class McpLimitError extends Error {
   override readonly name = "McpLimitError";
 }
@@ -87,6 +87,27 @@ function stdioServer(server: McpServerConfig, enabled: boolean): McpServerConfig
   return stdio;
 }
 
+function normalizedServer(server: McpServerConfig): McpServerConfig {
+  checkName(server.name);
+  const enabled = server.enabled ?? true;
+  return server.transport === "stdio" ? stdioServer(server, enabled) : httpServer(server, enabled);
+}
+
+function checkLimit(field: string, size: number, limit: number): void {
+  if (size > limit) {
+    throw new McpLimitError(`OpenBot allows at most ${limit} ${field}, got ${size}`);
+  }
+}
+
+function checkPairs(field: "env" | "header", pairs: Readonly<Record<string, string>>): void {
+  const entries = Object.entries(pairs);
+  checkLimit(`${field} entries`, entries.length, field === "env" ? 64 : 32);
+  for (const [key, value] of entries) {
+    checkLimit(`characters per ${field} key`, key.length, 255);
+    checkLimit(`characters per ${field} value`, value.length, 8192);
+  }
+}
+
 /**
  * The server as an OpenBot row holds it. The other transport's fields go, and `enabled` is always
  * set, because every row has one: a master entry without it reads back as `true`.
@@ -95,9 +116,17 @@ function stdioServer(server: McpServerConfig, enabled: boolean): McpServerConfig
  * @returns {McpServerConfig} The server as the table reads back.
  */
 export function openBotServer(server: McpServerConfig): McpServerConfig {
-  checkName(server.name);
-  const enabled = server.enabled ?? true;
-  return server.transport === "stdio" ? stdioServer(server, enabled) : httpServer(server, enabled);
+  // OpenBot disables the whole row on read if even one field is too long.
+  const row = normalizedServer(server);
+  if (row.command) checkLimit("characters in the command", row.command.length, 4096);
+  if (row.args) {
+    checkLimit("arguments", row.args.length, 64);
+    for (const arg of row.args) checkLimit("characters per argument", arg.length, 4096);
+  }
+  if (row.env) checkPairs("env", row.env);
+  if (row.url) checkLimit("characters in the URL", row.url.length, 2048);
+  if (row.headers) checkPairs("header", row.headers);
+  return row;
 }
 
 function jsonColumn(value: unknown): unknown {
@@ -148,7 +177,7 @@ function rowServer(row: Row): McpServerConfig {
     name,
     `\${${name}}`,
   ]);
-  return openBotServer({
+  return normalizedServer({
     name: String(row.name),
     transport: row.transport === "stdio" ? "stdio" : "http",
     command: textColumn(row.command),
