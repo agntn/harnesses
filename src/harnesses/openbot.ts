@@ -104,7 +104,7 @@ export default class OpenBot extends Harness {
   override readonly mcpConfigs: Harness["mcpConfigs"] = inUserData("openbot.db", {
     scope: "user",
     level: "official",
-    note: "Servers are rows of projection_mcp_servers, written straight to the table like the app does. 32 at most.",
+    note: "Like OpenBot, sync writes straight to projection_mcp_servers. The table holds up to 100 servers.",
   }).map((entry) => ({
     ...entry,
     format: "sqlite",

@@ -226,9 +226,15 @@ describe("OpenBot MCP servers in openbot.db", () => {
     expect(add("events", "sse")).toThrow(McpTransportError);
     expect(add(" OpenBot_Browser ")).toThrow(McpLimitError);
     expect(add("x".repeat(81))).toThrow(McpLimitError);
-    for (let index = 0; index < 32; index++) add(`server-${index}`)();
-    expect(add("one-too-many")).toThrow(/holds 32 MCP servers at most/);
-    expect(rows(options.database)).toHaveLength(32);
+    for (let index = 1; index <= 100; index++) add(`server-${index}`)();
+    expect(add("one-too-many")).toThrow(/holds 100 MCP servers at most/);
+    expect(
+      addMcpServer(openbot, { name: "server-33", transport: "stdio", command: "npx" }, options),
+    ).toEqual({ path: options.database, replaced: true });
+    const saved = rows(options.database);
+    expect(saved).toHaveLength(100);
+    expect(saved[32]).toMatchObject({ name: "server-33", command: "npx" });
+    expect(saved[99]?.name).toBe("server-100");
   });
 });
 
@@ -281,7 +287,7 @@ describe("syncMcpServers into OpenBot", () => {
   it("makes room in a full table before it adds the master servers", () => {
     const options = fixture();
     createDatabase(options.database);
-    for (let index = 0; index < 32; index++) {
+    for (let index = 0; index < 100; index++) {
       insertRow(options.database, { name: `old-${index}`, position: index });
     }
     writeMaster(options.homeDir, { probe: { command: "node" } });
@@ -296,12 +302,12 @@ describe("syncMcpServers into OpenBot", () => {
   it("counts a full table in check mode the way the write does", () => {
     const options = fixture();
     createDatabase(options.database);
-    for (let index = 0; index < 31; index++) {
+    for (let index = 0; index < 99; index++) {
       insertRow(options.database, { name: `own-${index}`, position: index });
     }
     writeMaster(options.homeDir, {
       ...Object.fromEntries(
-        Array.from({ length: 31 }, (_, index) => [`own-${index}`, { command: "node" }]),
+        Array.from({ length: 99 }, (_, index) => [`own-${index}`, { command: "node" }]),
       ),
       first: { command: "node" },
       second: { command: "node" },
@@ -315,7 +321,7 @@ describe("syncMcpServers into OpenBot", () => {
       {
         name: "second",
         action: "skipped",
-        reason: "second: OpenBot holds 32 MCP servers at most",
+        reason: "second: OpenBot holds 100 MCP servers at most",
       },
     ]);
     expect(rows(options.database)).toEqual(before);

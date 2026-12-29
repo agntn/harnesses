@@ -17,7 +17,7 @@ import type { McpServerConfig } from "./types.ts";
 const BUSY_TIMEOUT_MS = 5000;
 
 /** OpenBot's cap: its own reader refuses a longer list, and the settings panel goes blank. */
-const MAX_SERVERS = 32;
+const MAX_SERVERS = 100;
 
 /** OpenBot's longest name. A row past it is left out of every list the app reads. */
 const MAX_NAME_LENGTH = 80;
