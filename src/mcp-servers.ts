@@ -1830,7 +1830,7 @@ function writeMasterServers(
 /**
  * Writes the servers this harness may have and withdraws the other master names.
  *
- * Removals run first, so a harness with a capped list (OpenBot holds 32) has room for the master
+ * Removals run first, so a harness with a capped list has room for the master
  * servers before they arrive. The report still lists the writes first.
  *
  * @param sync - Target harness with a readable user-scope config, and the master list.
