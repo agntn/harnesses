@@ -1,6 +1,7 @@
 import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { once } from "node:events";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -196,6 +197,54 @@ describe("harnesses usage paths", () => {
       }
     },
   );
+
+  it.skipIf(process.platform === "win32")(
+    "harnesses run passes each --image to Codex in order, relative to --cwd",
+    () => {
+      const cwd = mkdtempSync(join(tmpdir(), "harnesses-images-"));
+      onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
+      writeFileSync(join(cwd, "codex"), '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+      for (const name of ["old view.png", "new.png"]) {
+        copyFileSync(join(root, "docs/public/icon-192.png"), join(cwd, name));
+      }
+      const result = runCli(
+        [
+          "run",
+          "codex",
+          "--read-only",
+          "--structured",
+          "--cwd",
+          cwd,
+          "--image",
+          "old view.png",
+          "--image",
+          "new.png",
+          "Compare",
+        ],
+        "",
+        { PATH: cwd },
+      );
+
+      expect(result.status).toBe(0);
+      expect(result.stdout.trimEnd().split("\n")).toEqual([
+        "exec",
+        "--skip-git-repo-check",
+        "--sandbox",
+        "read-only",
+        "--json",
+        "Compare",
+        "--image=old view.png",
+        "--image=new.png",
+      ]);
+    },
+  );
+
+  it("harnesses run refuses --image on another harness before opening the file", () => {
+    const result = runCli(["run", "claude", "--image", "absent.jpg", "x"], "", { PATH: "" });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Harness claude does not accept local images");
+  });
 
   it("harnesses run refuses a resume that isn't a session UUID before spawning", () => {
     const result = runCli(["run", "codex", "--read-only", "--resume", "plum", "next"]);

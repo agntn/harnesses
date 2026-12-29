@@ -228,6 +228,10 @@ export default class Pi extends Harness {
   }
 
   override async invoke(prompt: string, options: InvokeOptions = {}): Promise<InvokeResult> {
+    if (options.images !== undefined) {
+      const error = this.invocationError(options);
+      if (error !== null) throw new TypeError(error);
+    }
     const command = this.invocation?.binary ?? this.binaries[0] ?? "pi";
     const started = performance.now();
     const probe = await probeRun(command, options);

@@ -291,6 +291,17 @@ describe("harnesses MCP server", () => {
     );
   });
 
+  it("keeps local image paths out of harnesses_run", async () => {
+    const client = await connectTestClient();
+    const response = await client.callTool({
+      name: "harnesses_run",
+      arguments: { id: "codex", prompt: "compare", tools: true, images: ["shot.png"] },
+    });
+
+    expect(response.isError).toBe(true);
+    expect(onlyTextContent(response.content)).toContain('unknown property "images"');
+  });
+
   it("names an argument the schema does not know instead of dropping it", async () => {
     const client = await connectTestClient();
 

@@ -29,6 +29,8 @@ import type {
 } from "./types.ts";
 import { resolvePathTemplate } from "./resolve.ts";
 import { locateBinary, type BinaryLocation } from "./executables.ts";
+import { imageArgs, imageInputError } from "./image-args.ts";
+import { checkImageFiles } from "./image-files.ts";
 
 /**
  * Swaps the default root at the start of a resolved path for the value the
@@ -63,16 +65,7 @@ export type CommandOptions = Readonly<{
 /** Set on every harness {@link Harness.invoke} starts, so a nested `harnesses` can refuse. */
 const PARENT_ENV = "AGNTN_HARNESSES_PARENT";
 
-type InvocationOptions = Readonly<{
-  model?: string;
-  effort?: string;
-  extensions?: boolean;
-  structured?: boolean;
-  tools?: boolean;
-  readOnly?: boolean;
-  resume?: string;
-  sessionId?: string;
-}>;
+type InvocationOptions = Readonly<Omit<InvokeOptions, keyof CommandOptions>>;
 
 type InvocationMode = keyof HarnessInvocationModes;
 
@@ -161,11 +154,11 @@ function sessionSupportError(
 }
 
 /**
- * Rejects a model, effort or extension skip the harness can't take. No mode switch fixes that, so no retry.
+ * Rejects choices a mode switch can't fix.
  *
  * @param id - Harness id for the message.
  * @param invocation - Templates that decide which selections exist.
- * @param options - Requested model, effort and extension skip.
+ * @param options - Requested run options.
  * @returns {string | null} The rejection, or null when all are accepted.
  */
 export function selectionError(
@@ -181,11 +174,13 @@ export function selectionError(
   }
   const session = sessionError(id, invocation, options);
   if (session !== null) return session;
-  if (options.effort === undefined) return null;
-  if (!invocation.effortArgs) return `Harness ${id} does not support reasoning effort`;
-  return EFFORT_PATTERN.test(options.effort)
-    ? null
-    : "Reasoning effort must be one lowercase word, such as low or high";
+  if (options.effort !== undefined) {
+    if (!invocation.effortArgs) return `Harness ${id} does not support reasoning effort`;
+    if (!EFFORT_PATTERN.test(options.effort)) {
+      return "Reasoning effort must be one lowercase word, such as low or high";
+    }
+  }
+  return imageInputError(id, invocation, options.images);
 }
 
 /**
@@ -355,7 +350,14 @@ function buildInvocationArgs(
     ...fillArgs(invocation.modelArgs, "{model}", options.model),
     ...fillArgs(invocation.effortArgs, "{effort}", options.effort),
     ...(options.extensions === false ? (invocation.noExtensionsArgs ?? []) : []),
+    ...imageArgs(invocation.imageArgs, options.images),
   ];
+}
+
+function requireInvocation(harness: Harness, prompt: string, options: InvocationOptions) {
+  const built = harness.buildInvocation(prompt, options);
+  if (!built) throw new Error(harness.invocationError(options) ?? "Invalid invocation");
+  return built;
 }
 
 function signalProcessGroup(pid: number, signal: NodeJS.Signals): void {
@@ -840,21 +842,20 @@ export abstract class Harness {
    * @param options - Invocation, environment, timeout, and cancellation options.
    * @returns {Promise<InvokeResult>} The completed process result.
    */
-  invoke(prompt: string, options: InvokeOptions = {}): Promise<InvokeResult> {
+  async invoke(prompt: string, options: InvokeOptions = {}): Promise<InvokeResult> {
     const parent = process.env[PARENT_ENV];
     if (parent) {
-      return Promise.reject(
-        new Error(
-          `Nested run refused: this process already runs inside ${parent}, started by harnesses. ` +
-            `${this.id} under it would stack agents, and in a read-only sandbox it gets no network ` +
-            `and hangs until the deadline. Answer without it`,
-        ),
+      throw new Error(
+        `Nested run refused: this process already runs inside ${parent}, started by harnesses. ` +
+          `${this.id} under it would stack agents, and in a read-only sandbox it gets no network ` +
+          `and hangs until the deadline. Answer without it`,
       );
     }
 
     const invocationOptions = {
       model: options.model,
       effort: options.effort,
+      images: options.images,
       extensions: options.extensions,
       structured: options.structured,
       tools: options.tools,
@@ -862,14 +863,10 @@ export abstract class Harness {
       resume: options.resume,
       sessionId: options.sessionId,
     };
-    const built = this.buildInvocation(prompt, invocationOptions);
-    if (!built) {
-      return Promise.reject(
-        new Error(this.invocationError(invocationOptions) ?? "Invalid invocation"),
-      );
-    }
+    const built = requireInvocation(this, prompt, invocationOptions);
+    checkImageFiles(options);
     const versionError = this.readOnlyVersionError(invocationOptions);
-    if (versionError) return Promise.reject(new Error(versionError));
+    if (versionError) throw new Error(versionError);
 
     const command = { ...options, env: { ...options.env, [PARENT_ENV]: this.id } };
     const streamArgs = options.structured ? undefined : this.invocation?.streamArgs;
@@ -880,14 +877,15 @@ export abstract class Harness {
           stderr: result.stderr + this.streamDiagnostics(result.stdout),
         }))
       : executeCommand(built.command, built.args, command);
-    return run.then((result) => ({
+    const result = await run;
+    return {
       ...result,
       ...runFlags(
         result,
         invocationOptions,
         this.invocation?.noExtensionsArgs !== undefined && this.stoppedByExtension(result.stderr),
       ),
-    }));
+    };
   }
 
   /**

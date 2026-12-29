@@ -115,6 +115,8 @@ export interface HarnessInvocation {
   modelHint?: string;
   /** Arguments appended when a reasoning effort is selected; every "{effort}" is replaced. */
   effortArgs?: string[];
+  /** Repeated once per file, with its path in `{image}`. */
+  imageArgs?: string[];
   /** Arguments appended when a run skips extension discovery; absent when the CLI can't. */
   noExtensionsArgs?: string[];
   /** Arguments put right before the prompt to continue a session; every "{session}" is replaced. */
@@ -187,6 +189,8 @@ export interface InvokeOptions {
   model?: string;
   /** Reasoning effort in the harness's own words (`low`, `high`, `max`), passed through as is. */
   effort?: string;
+  /** Local images in prompt order. Relative paths start at `cwd`. */
+  images?: readonly string[];
   /** Load extensions, the default; `false` skips discovery so a broken one can't stop the run. Rejected where `noExtensionsArgs` is missing. */
   extensions?: boolean;
   /** Enable the spawned harness's tools; defaults to advisor without tools mode. */

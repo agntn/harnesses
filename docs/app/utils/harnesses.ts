@@ -1,4 +1,5 @@
 import registry from "#harnesses-registry";
+import { imageArgs, imageInputError } from "../../../src/image-args.ts";
 import type {
   HarnessInvocation,
   HarnessInvocationModes,
@@ -279,13 +280,14 @@ const EFFORT_PATTERN = /^[a-z]+$/u;
 export interface Selection {
   model?: string;
   effort?: string;
+  images?: readonly string[];
   extensions?: boolean;
 }
 
-/** Mirrors `selectionError`: a model, effort or extension skip this harness can't take. */
+/** Same selection checks as the library, without opening local files. */
 function selectionError(
   harness: HarnessRecord,
-  { model, effort, extensions }: Readonly<Selection>,
+  { model, effort, extensions, images }: Readonly<Selection>,
 ): string | null {
   const invocation = harness.invocation;
   if (!invocation) return null;
@@ -295,11 +297,13 @@ function selectionError(
   if (extensions === false && !invocation.noExtensionsArgs) {
     return `Harness ${harness.id} cannot start without extensions`;
   }
-  if (!effort) return null;
-  if (!invocation.effortArgs) return `Harness ${harness.id} does not support reasoning effort`;
-  return EFFORT_PATTERN.test(effort)
-    ? null
-    : "Reasoning effort must be one lowercase word, such as low or high";
+  if (effort) {
+    if (!invocation.effortArgs) return `Harness ${harness.id} does not support reasoning effort`;
+    if (!EFFORT_PATTERN.test(effort)) {
+      return "Reasoning effort must be one lowercase word, such as low or high";
+    }
+  }
+  return imageInputError(harness.id, invocation, images);
 }
 
 function fillArgs(args: readonly string[] | undefined, placeholder: string, value?: string) {
@@ -307,8 +311,7 @@ function fillArgs(args: readonly string[] | undefined, placeholder: string, valu
 }
 
 /**
- * Mirrors what `Harness.invoke` spawns: template first, model, effort and
- * extension arguments appended, then `streamArgs` for a plain text run.
+ * Mirrors `Harness.invoke`: images follow the other selections, before `streamArgs`.
  */
 export function buildCommand(
   harness: HarnessRecord,
@@ -328,6 +331,7 @@ export function buildCommand(
     ...fillArgs(invocation.modelArgs, "{model}", selection.model),
     ...fillArgs(invocation.effortArgs, "{effort}", selection.effort),
     ...(selection.extensions === false ? (invocation.noExtensionsArgs ?? []) : []),
+    ...imageArgs(invocation.imageArgs, selection.images),
   ];
   if (!mode.endsWith("Structured") && invocation.streamArgs) args.push(...invocation.streamArgs);
   return { command, args };

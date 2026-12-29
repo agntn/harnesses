@@ -35,6 +35,12 @@ export default defineTool({
     {
       id: harnessId,
       prompt: Type.String({ description: "Prompt to send to the harness", minLength: 1 }),
+      image: Type.Optional(
+        Type.Array(Type.String({ minLength: 1 }), {
+          description: "Local image for Codex. Repeat --image to compare screenshots.",
+          minItems: 1,
+        }),
+      ),
       cwd: Type.Optional(
         Type.String({ description: "Working directory for the run", minLength: 1 }),
       ),
@@ -91,6 +97,7 @@ export default defineTool({
     const options = {
       model: input.model,
       effort: input.effort,
+      images: input.image,
       extensions: input.extensions !== false,
       structured: input.structured === true,
       tools: input.tools ?? readOnly,
