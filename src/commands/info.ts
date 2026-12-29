@@ -1,5 +1,6 @@
 import { defineTool, Type } from "@agntn/tools";
 import type { Harness } from "../harness.ts";
+import { acceptsImages } from "../image-args.ts";
 import { harnessId, resolveHarness } from "./harness-id.ts";
 import { entry, header, print, printed, s, sanitize, section, wantsJson } from "./output.ts";
 
@@ -91,6 +92,7 @@ function metadata(harness: Harness) {
     modelHint: models.hint,
     modelSelection: models.features.selection,
     effortSelection: models.features.effort,
+    cliImageInput: acceptsImages(harness.invocation),
     extensionsOptional: extensionsOptional(harness),
     sessionResume: sessionSwitches(harness).resume,
     sessionIdSelection: sessionSwitches(harness).sessionId,
@@ -153,6 +155,9 @@ function printModes(harness: Harness): void {
   print(entry(switchLine({ ...harness.invocationModes })));
   print(entry(readOnlyNetworkLine(harness.readOnlyNetwork())));
   print(entry(readOnlyToolsLine(harness.readOnlyTools())));
+  if (acceptsImages(harness.invocation)) {
+    print(entry(s.white("images: one --image per file")));
+  }
   if (extensionsOptional(harness)) {
     print(entry(s.white("extensions: optional, --no-extensions skips them")));
   }

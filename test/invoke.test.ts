@@ -564,6 +564,83 @@ describe("normalized invocation", () => {
     });
   });
 
+  it("keeps image paths literal and in order when resuming Codex read-only", () => {
+    const id = "01a20ce2-66f1-7a23-844f-441a1228f4db";
+    const run = getHarness("codex").buildInvocation("Which moved?", {
+      readOnly: true,
+      structured: true,
+      resume: id,
+      model: "gpt-5.4",
+      effort: "low",
+      images: ["first $&.png", "--last.png"],
+    });
+
+    expect(run?.args).toEqual([
+      "exec",
+      "--skip-git-repo-check",
+      "--sandbox",
+      "read-only",
+      "--json",
+      "resume",
+      id,
+      "Which moved?",
+      "--model",
+      "gpt-5.4",
+      "-c",
+      "model_reasoning_effort=low",
+      "--image=first $&.png",
+      "--image=--last.png",
+    ]);
+  });
+
+  it("doesn't trade an image for a wider mode or a text-only run", () => {
+    const images = ["shot.png"];
+    const codex = getHarness("codex");
+    expect(codex.buildInvocation("x", { images })).toBeNull();
+    expect(codex.invocationError({ images })).toContain("no advisor without tools");
+    expect(codex.invocationError({ readOnly: true, tools: false, images })).toContain(
+      "cannot run readOnly with tools: false",
+    );
+    expect(getHarness("claude").buildInvocation("x", { images })).toBeNull();
+    expect(getHarness("claude").invocationError({ images: [] })).toBeNull();
+  });
+
+  it.each(["", "  ", "one.png,two.png", "one\0two.png"])(
+    "refuses an ambiguous image path %j even after a valid one",
+    (path) => {
+      expect(
+        getHarness("codex").buildInvocation("x", { tools: true, images: ["one.png", path] }),
+      ).toBeNull();
+    },
+  );
+
+  it("checks every image in the run directory before starting Codex", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "harnesses-images-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await writeFile(join(cwd, "bad.png"), "plain text under the wrong name");
+    const first = join(import.meta.dirname, "../docs/public/icon-192.png");
+    const codex = getHarness("codex");
+    const options = { cwd, env: { PATH: cwd }, tools: true };
+
+    await expect(codex.invoke("x", { ...options, images: [first, "bad.png"] })).rejects.toThrow(
+      "Expected a PNG, JPEG, GIF or WebP image: bad.png",
+    );
+    await expect(codex.invoke("x", { ...options, images: [first, "missing.png"] })).rejects.toThrow(
+      "missing.png",
+    );
+  });
+
+  it.skipIf(process.platform === "win32")("refuses images before even probing Pi", async () => {
+    const cwd = await mkdtemp(join(tmpdir(), "harnesses-images-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    await writeFile(join(cwd, "pi"), "#!/bin/sh\necho 1.5.2 > probed\n", { mode: 0o755 });
+
+    await expect(
+      getHarness("pi").invoke("x", { cwd, env: { PATH: cwd }, images: ["shot.png"] }),
+    ).rejects.toThrow("Harness pi does not accept local images");
+    expect(await readdir(cwd)).toEqual(["pi"]);
+  });
+
   it("puts the session right before the prompt, where Codex wants its resume subcommand", () => {
     const id = "01a20ce2-66f1-7a23-844f-441a1228f4db";
     const codex = getHarness("codex");
@@ -1407,6 +1484,11 @@ describe("harness metadata for agents", () => {
     expect(harnessInfo("claude").details).toMatchObject({ effortSelection: true });
     expect(harnessInfo("cursor").details).toMatchObject({ effortSelection: false });
     expect(harnessInfo("grok").content[0]?.text).toContain('"effortSelection":true');
+  });
+
+  it("distinguishes CLI image input from a model's vision support", () => {
+    expect(harnessInfo("codex").details).toMatchObject({ cliImageInput: true });
+    expect(harnessInfo("pi").content[0]?.text).toContain('"cliImageInput":false');
   });
 
   it("tells which harnesses continue or name a session", () => {

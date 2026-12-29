@@ -78,6 +78,7 @@ harnesses paths pi
 harnesses models pi gpt-5.4 --json
 harnesses run claude "review this design"
 harnesses run codex --read-only "review this"
+harnesses run codex --read-only --image before.png --image after.png "Which way did the button move?"
 harnesses mcp-servers list
 harnesses agents sync --check
 harnesses prompts sync --check
@@ -120,6 +121,7 @@ await claude.probe(); // { installed, version }, without blocking on `claude --v
 claude.locate().probe?.path; // "/usr/bin/claude", read off PATH without spawning anything
 
 await getHarness("codex").invoke("Review this patch", { readOnly: true, effort: "low" });
+await getHarness("codex").invoke("What overlaps?", { readOnly: true, images: ["menu.png"] });
 getHarness("grok").readOnlyNetwork(); // false on Linux, so no web for its MCP servers under readOnly
 getHarness("pi").readOnlyTools(); // ["read", "grep", "find", "ls"], no extension or MCP tools
 await getHarness("pi").invoke("Review this patch", { extensions: false }); // a broken extension can't stop this one

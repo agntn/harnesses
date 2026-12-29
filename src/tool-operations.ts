@@ -28,6 +28,7 @@ import { syncSkills } from "./skills-sync.ts";
 import type { SkillsSyncReport } from "./skills-sync.ts";
 import { modelListingError, readOnlyVersionError, selectionError } from "./harness.ts";
 import type { Harness, HarnessLocation } from "./harness.ts";
+import { acceptsImages } from "./image-args.ts";
 import type {
   AvailableModel,
   EnvOverride,
@@ -115,6 +116,8 @@ export interface HarnessMetadata {
   modelHint: string | null;
   modelSelection: boolean;
   effortSelection: boolean;
+  /** Whether `harnesses run` accepts `--image`. `harnesses_run` doesn't. */
+  cliImageInput: boolean;
   /** Whether `extensions: false` works here, starting the run without extension discovery. */
   extensionsOptional: boolean;
   /** Whether `resume` continues a session here. */
@@ -427,6 +430,7 @@ function harnessInfoResult(id: string): HarnessInfoResult {
     modelHint: harness.invocation?.modelHint ?? null,
     modelSelection: harness.invocation?.modelArgs !== undefined,
     effortSelection: harness.invocation?.effortArgs !== undefined,
+    cliImageInput: acceptsImages(harness.invocation),
     extensionsOptional: harness.invocation?.noExtensionsArgs !== undefined,
     sessionResume: harness.invocation?.resumeArgs !== undefined,
     sessionIdSelection: harness.invocation?.sessionIdArgs !== undefined,
@@ -490,6 +494,7 @@ function harnessInfoText(result: HarnessInfoResult): HarnessInfoText {
     modelHint,
     modelSelection,
     effortSelection,
+    cliImageInput,
     extensionsOptional,
     sessionResume,
     sessionIdSelection,
@@ -510,6 +515,7 @@ function harnessInfoText(result: HarnessInfoResult): HarnessInfoText {
     modelHint,
     modelSelection,
     effortSelection,
+    cliImageInput,
     extensionsOptional,
     sessionResume,
     sessionIdSelection,

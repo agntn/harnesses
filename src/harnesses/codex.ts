@@ -258,6 +258,7 @@ export default class Codex extends Harness {
     ],
     modelArgs: ["--model", "{model}"],
     effortArgs: ["-c", "model_reasoning_effort={effort}"],
+    imageArgs: ["--image={image}"],
     resumeArgs: ["resume", "{session}"],
     streamArgs: ["--json"],
     level: "official",
