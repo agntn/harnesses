@@ -291,6 +291,20 @@ describe("skillsSyncTarget", () => {
     expect(report.targets[0]).toMatchObject({ action: "skipped" });
   });
 
+  it("repairs a stale MiMoCode skills link after the shared folder moves", () => {
+    const { homeDir, sourceDir } = fixture();
+    vi.stubEnv("MIMOCODE_HOME", join(homeDir, "mimo"));
+    vi.stubEnv("XDG_DATA_HOME", undefined);
+    writeSkill(sourceDir, "review");
+    const config = join(homeDir, "mimo", "config");
+    mkdirSync(config, { recursive: true });
+    const target = join(config, "skills");
+    symlinkSync(join(homeDir, "gone"), target, "dir");
+    syncSkills([getHarness("mimo")], false, { homeDir, platform: "linux" });
+    expect(readlinkSync(target)).toBe(sourceDir);
+    expect(readFileSync(join(target, "review", "SKILL.md"), "utf8")).toBe("# review\n");
+  });
+
   it("resolves the OpenCode skills destination under XDG_CONFIG_HOME", () => {
     vi.stubEnv("XDG_CONFIG_HOME", "/config");
     const paths = getHarness("opencode").resolve({ homeDir: "/home/fixture", platform: "linux" });

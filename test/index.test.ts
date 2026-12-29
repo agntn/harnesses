@@ -49,6 +49,7 @@ describe("@agntn/harnesses", () => {
       "hermes",
       "kilo",
       "mastracode",
+      "mimo",
       "omp",
       "openbot",
       "opencode",
@@ -276,6 +277,27 @@ describe("@agntn/harnesses", () => {
     expect(droid.resolve({ platform: "win32" }).sessions).toEqual([]);
   });
 
+  it("keeps MiMoCode's project and shared skills outside its private home", () => {
+    vi.stubEnv("XDG_CONFIG_HOME", "/config");
+    vi.stubEnv("XDG_DATA_HOME", "/data");
+    vi.stubEnv("MIMOCODE_HOME", "");
+    const mimo = getHarness("mimo");
+    const options = { homeDir: "/home/test", platform: "linux" } as const;
+    const xdg = mimo.resolve(options);
+    expect(xdg.config[0]?.path).toBe(join("/config", "mimocode/mimocode.jsonc"));
+    expect(xdg.sessions[0]?.path).toBe(join("/data", "mimocode/mimocode.db"));
+
+    vi.stubEnv("MIMOCODE_HOME", "/private");
+    const paths = mimo.resolve(options);
+    expect(paths.skillsSyncTarget?.path).toBe(join("/private", "config/skills/"));
+    expect(paths.sessions[0]?.path).toBe(join("/private", "data/mimocode.db"));
+    expect(paths.skills.map(({ path }) => path)).toEqual(
+      expect.arrayContaining([".mimocode/skills/", "/home/test/.agents/skills/"]),
+    );
+    vi.stubEnv("MIMOCODE_HOME", "relative");
+    expect(() => mimo.resolve(options)).toThrow(/MIMOCODE_HOME/u);
+  });
+
   it("moves Devin's Linux database and config without moving shared skills", () => {
     vi.stubEnv("XDG_CONFIG_HOME", "/config");
     vi.stubEnv("XDG_DATA_HOME", "/data");
@@ -476,6 +498,7 @@ describe("@agntn/harnesses", () => {
       hermes: { audio: false, video: false },
       kilo: { audio: false, video: false },
       mastracode: { audio: false, video: false },
+      mimo: { audio: false, video: false },
       omp: { audio: false, video: false },
       openbot: { audio: false, video: false },
       opencode: { audio: false, video: false },
