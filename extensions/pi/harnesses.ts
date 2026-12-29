@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
-import { registerPiTools, type PiRenderers } from "@agntn/tools/pi";
+import { registerPiPromptSection, registerPiTools, type PiRenderers } from "@agntn/tools/pi";
 
 import type * as HarnessToolList from "../../dist/tools.d.mts";
 import {
@@ -73,14 +73,7 @@ function modelGuidance(model: SessionModel | undefined): string {
 }
 
 export default async function harnessesExtension(pi: ExtensionAPI): Promise<void> {
-  pi.on("before_agent_start", (event, ctx) => {
-    const guidance = modelGuidance(ctx.model);
-    if (event.systemPromptOptions?.sections) {
-      event.systemPromptOptions.sections[modelSection] = guidance;
-      return undefined;
-    }
-    return { systemPrompt: `${event.systemPrompt}\n\n${guidance}` };
-  });
+  registerPiPromptSection(pi, modelSection, (ctx) => modelGuidance(ctx.model));
 
   pi.on("context_with_system", (event, ctx) => {
     for (let index = event.messages.length - 1; index >= 0; index--) {
